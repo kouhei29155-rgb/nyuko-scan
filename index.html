@@ -14,14 +14,21 @@ html,body{margin:0;height:100%;background:#fffdf7;color:#111827;font-family:-app
 header{background:#6d28d9;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:700}
 #test{background:#111827;color:#fff;text-align:center;font-size:13px;padding:4px}
 #net{background:#fef3c7;color:#92400e;text-align:center;font-size:14px;font-weight:700;padding:6px}
+/* 読んだ瞬間の全画面の色（RSL用アプリと同じ）。この間はカメラを止めるので二度読みしない */
+#flash{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;font-weight:800;pointer-events:none}
+#flash.on{display:flex}
+#flash .f1{font-size:58px;line-height:1.15}#flash .f2{font-size:22px;margin-top:14px;line-height:1.5;overflow-wrap:anywhere}#flash .f3{font-size:20px;margin-top:16px;background:#fef3c7;color:#92400e;border-radius:12px;padding:8px 14px}
+#flash .f3:empty{display:none}
+#fbar{position:absolute;left:0;right:0;bottom:0;height:14px}#fbar i{display:block;height:100%;width:100%;background:rgba(0,0,0,.4)}
 main{flex:1;overflow-y:auto;min-height:0}
 .pd{padding:18px 16px}
 button{font-family:inherit;font-weight:700;border:0;border-radius:14px;font-size:18px;padding:16px 8px;width:100%;margin-top:12px;background:#6d28d9;color:#fff;min-height:48px}
 button.w{background:#fff;color:#111827;border:2px solid #111827}
 button:disabled{opacity:.4}
 button.xl{padding:44px 6px;font-size:34px;margin-top:40px}
-#cam{background:#000;height:150px;overflow:hidden;position:relative;flex:none}
-#cam video{width:100%!important;height:150px!important;object-fit:cover;display:block}
+#cam{background:#000;min-height:150px;position:relative;flex:none}
+#reader{width:min(100%,40dvh);margin:0 auto}
+#reader video{width:100%!important;height:auto!important;display:block}
 #cam p{color:#d1d5db;text-align:center;font-size:14px;padding:0 20px;margin:0;position:absolute;inset:0;display:grid;place-content:center}
 .big{text-align:center;color:#fff;padding:14px 12px}
 .big .k{font-size:50px;font-weight:800;line-height:1.1;letter-spacing:-.01em}
@@ -29,11 +36,6 @@ button.xl{padding:44px 6px;font-size:34px;margin-top:40px}
 .o{background:#c2410c}.pk{background:#be185d}.tl{background:#0f766e}.b{background:#1d4ed8}.r{background:#b91c1c}.g{background:#15803d}.n{background:#e5e7eb;color:#374151}.y{background:#facc15;color:#111}
 .warn{background:#fef3c7;color:#92400e;font-weight:700;font-size:16px;padding:9px 16px;text-align:center}
 .it{padding:10px 16px 2px;font-size:17px;line-height:1.5}.it b{font-size:18px}
-.gw{overflow-x:auto;padding:4px 8px 10px}
-table.gr{border-collapse:separate;border-spacing:4px;margin:0 auto;font-weight:800;font-size:14px}
-.gr th{color:#374151;font-size:13px;padding:2px 4px;font-weight:700}
-.gr td{min-width:58px;height:32px;text-align:center;border-radius:7px;line-height:1.15;padding:2px 4px}
-.gr .qa{background:#c2410c;color:#fff}.gr .qp{background:#be185d;color:#fff}.gr .qs{background:#0f766e;color:#fff}.gr .qb{background:#dbeafe;color:#1e3a8a}.gr .no{background:#f3f4f6;color:#9ca3af}.gr .ok{opacity:.45}.gr .now{outline:4px solid #111827;opacity:1}
 footer{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:8px;padding:8px 12px;background:#f3f4f6;flex:none}
 footer button{margin:0;font-size:16px;padding:12px 2px;background:#fff;color:#111827;border:2px solid #9ca3af}
 footer .bad{color:#b91c1c;border-color:#dc2626}footer .p{background:#6d28d9;color:#fff;border-color:#6d28d9}
@@ -63,6 +65,7 @@ input,textarea{width:100%;font-size:18px;font-family:inherit;padding:12px;border
     <button id="bUndo">↩ 今のを消す</button><button id="bBad" class="bad">⚠ 不良</button><button id="bList" class="p">一覧・入庫</button>
   </footer>
 </div>
+<div id="flash"><div class="f1"></div><div class="f2"></div><div class="f3"></div><div id="fbar"><i></i></div></div>
 <div id="ov" hidden><div id="ovb"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -70,14 +73,15 @@ input,textarea{width:100%;font-size:18px;font-family:inherit;padding:12px;border
 "use strict";
 var LOCAL = location.hostname === "127.0.0.1", EXEC = "https://script.google.com/macros/s/AKfycbyZcYo2u4iX7mLj4CNvFmBMTvCXQEk6ZpoXCe9RzuqUXGG9t4CW0q-lIy9ICMwLDSOo/exec";   // 受け取り用のGAS。合言葉・シートのIDはこのファイルに書かない
 var ENDPOINT = LOCAL ? "/" : EXEC, TEST = true;   // TEST：「テスト用です」の帯を出す
-var LS = "nyuko_v1", GONE_MS = 700, WAIT = 900;
+var LS = "nyuko_v1", GONE_MS = 600, WAIT = 1500, WAIT_NG = 2500;   // RSL用アプリと同じ間隔
 var $ = function(i){ return document.getElementById(i); };
 var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
 var st = {token:"", cur:[], out:[], plan:null, sess:[], tell:[], tells:[], on:false}, view = "start", now = null, lastSent = null;
 var scanner = null, running = false, actx = null, lastCode = "", cool = 0, miss = 0, sending = false, asking = false;
 
 try { var old = JSON.parse(localStorage.getItem(LS) || "null"); if (old) for (var k in st) if (k in old) st[k] = old[k]; } catch(e){}
-var h = /[#&]k=([^&]+)/.exec(location.hash); if (h) { st.token = decodeURIComponent(h[1]); history.replaceState(null, "", location.pathname); }
+function takeKey(){ var h = /[#&]k=([^&]+)/.exec(location.hash); if (!h) return false; st.token = decodeURIComponent(h[1]); history.replaceState(null, "", location.pathname); return true; }
+takeKey();
 function save(){ try { localStorage.setItem(LS, JSON.stringify(st)); } catch(e){ net("このスマホに控えを残せません。読み終えたらすぐ「入庫する」を押してください"); } }
 function net(t){ $("net").textContent = t || ""; $("net").hidden = !t; }
 var newId = function(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
@@ -93,7 +97,7 @@ function rowOf(x){ return rows(function(r){ return same(x, r); })[0]; }
 var last = function(){ return st.cur[st.cur.length - 1]; };
 function colorName(c){ var m = /[(（]([^)）]+)[)）]\s*$/.exec(c); return m ? m[1] : c; }
 // 仕分けの名前。画面のことばと色はここだけで決める（ns＝計測は要らず撮影だけの物）
-var KIND = {a:{t:"撮影＆計測", c:"撮影<br>計測", k:"o", s:"撮影と計測の山へ"}, p:{t:"撮影のみ", c:"撮影", k:"pk", s:"撮影だけの山へ"}, s:{t:"計測のみ", c:"計測", k:"tl", s:"計測だけの山へ"}, b:{t:"箱へ", c:"箱", k:"b", s:"撮影も計測もしない"}};
+var KIND = {a:{t:"撮影＆計測", k:"o", s:"撮影と計測の山へ"}, p:{t:"撮影のみ", k:"pk", s:"撮影だけの山へ"}, s:{t:"計測のみ", k:"tl", s:"計測だけの山へ"}, b:{t:"箱へ", k:"b", s:"撮影も計測もしない"}};
 function kind(x){ return x.dest !== "m" ? "b" : x.photo ? (x.ns ? "p" : "a") : "s"; }
 function sizeName(s){ return s.replace(/[(（]頭囲.*/, ""); }
 
@@ -101,14 +105,14 @@ function sizeName(s){ return s.replace(/[(（]頭囲.*/, ""); }
 function read(code){
   if (asking || view !== "scan") return;
   code = String(code).trim();
-  if (/^BOX-/i.test(code)) { now = {err:"箱のQRです", sub:"箱は、RSL用のアプリで読みます"}; beep("r"); return draw(); }
+  if (/^BOX-/i.test(code)) { now = {err:"箱のQRです", sub:"箱は、RSL用のアプリで読みます"}; beep("r"); flash("r", now.err, esc(now.sub), "", WAIT_NG); return draw(); }
   var sku = st.plan && st.plan.codes[code];
-  if (!sku) { now = {err:"読めない番号です", sub:"番号 " + code + "　もう一度読むか、下の「読めない時」へ"}; beep("r"); return draw(); }
+  if (!sku) { now = {err:"読めない番号です", sub:"番号 " + code + "　もう一度読むか、下の「読めない時」へ"}; beep("r"); flash("r", now.err, "番号 " + esc(code), "", WAIT_NG); return draw(); }
   addSku(sku, code);
 }
 function addSku(sku, code){
   var R = rows(function(r){ return r.sku === sku; });
-  if (!R.length) { put({sku:sku, code:code, cargo:"", size:"", color:"", dest:"x"}); beep("r"); return; }
+  if (!R.length) { put({sku:sku, code:code, cargo:"", size:"", color:"", dest:"x"}); beep("r"); flash("r", "予定に無い商品", "<b>" + esc(sku) + "</b><br>箱に入れず、別に置く", "", WAIT_NG); return; }
   var L = R.filter(function(r){ return got(r) < r.qty; }).sort(function(a, b){ return a.ship < b.ship ? -1 : 1; });
   if (L.length > 1) return ask(L, code);
   take(L[0] || R.sort(function(a, b){ return a.ship < b.ship ? 1 : -1; })[0], code, false);
@@ -116,7 +120,7 @@ function addSku(sku, code){
 function take(r, code, unk){
   var d = mgot(r) < r.m ? "m" : "b", over = got(r) >= r.qty;
   put({sku:r.sku, code:code, cargo:r.cargo, oya:r.oya, size:r.size, color:r.color, dest:d, photo:d === "m" ? r.photo : "", ns:d === "m" && r.ns ? 1 : undefined, unk:unk || undefined});
-  beep(over ? "y" : "g");
+  beep(over ? "y" : "g"); flashX(last(), over, r.qty, got(r));
 }
 function put(x){ x.rid = newId(); x.at = stamp(); st.cur.push(x); now = {x:x}; save(); draw(); }
 function ask(L, code){
@@ -166,17 +170,6 @@ function close(){ $("ov").hidden = true; $("ovb").innerHTML = ""; ovf = null; }
 $("ov").addEventListener("click", function(e){ var t = e.target.closest("button"); if (t && ovf) ovf(t); });
 
 // ── 画面 ──
-function grid(x){
-  var R = rows(function(r){ return r.cargo === x.cargo && r.oya === x.oya; }), S = [], C = [];
-  R.forEach(function(r){ if (S.indexOf(r.size) < 0) S.push(r.size); if (C.indexOf(r.color) < 0) C.push(r.color); });
-  var sv = function(s){ var m = /^\s*(\d+(\.\d+)?)/.exec(s); if (m) return +m[1]; return 1000 + ["XXS","XS","S","M","L","XL","XXL","2XL","3XL"].indexOf(s.split(/[(（]/)[0].trim().toUpperCase()); };
-  S.sort(function(a, b){ return sv(a) - sv(b); });
-  return "<div class='gw'><table class='gr'><tr><th></th>" + C.map(function(c){ return "<th>" + esc(colorName(c)) + "</th>"; }).join("") + "</tr>" + S.map(function(s){
-    return "<tr><th>" + esc(sizeName(s)) + "</th>" + C.map(function(c){
-      var r = R.filter(function(r){ return r.size === s && r.color === c; })[0]; if (!r) return "<td class='no'>ー</td>";
-      var rest = r.qty - r.m, q = kind({dest:r.m ? "m" : "b", photo:r.photo, ns:r.ns}), t = r.m ? KIND[q].c + (rest ? "<br>箱" + rest : "") : "箱" + (rest > 1 ? rest : "");
-      return "<td class='" + "q" + q + (got(r) >= r.qty ? " ok" : "") + (r.sku === x.sku ? " now" : "") + "'>" + t + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div>";
-}
 function result(){
   if (!now) return "<div class='big n'><div class='k' style='font-size:30px'>バーコードを読んでください</div><div class='s'>1枚ずつ、カメラに写します</div></div>";
   if (now.err) return "<div class='big r'><div class='k' style='font-size:36px'>" + esc(now.err) + "</div><div class='s'>" + esc(now.sub) + "</div></div>";
@@ -187,7 +180,7 @@ function result(){
   else { var q = KIND[kind(x)], p = x.photo; head = "<div class='big " + q.k + "'><div class='k'>" + q.t + "</div><div class='s'>" + (p === "全部" ? "メインの色。寄りや裏地も撮る" : p === "平置きだけ" ? "撮影は、平置きの表と裏だけ" : q.s) + "</div></div>"; }
   var g = got(r);
   return head + (g > r.qty ? "<div class='warn'>予定" + r.qty + "枚 → これで" + g + "枚。2回読んでいませんか？</div>" : "") +
-    "<div class='it'><b>" + esc(r.oya) + "</b><br>サイズ <b>" + esc(sizeName(r.size)) + "</b>　カラー <b>" + esc(colorName(r.color)) + "</b></div>" + grid(r) + (o && o.note ? "<div class='it' style='font-size:14px;color:#4b5563'>" + esc(o.note) + "</div>" : "");
+    "<div class='it'><b>" + esc(r.oya) + "</b><br>サイズ <b>" + esc(sizeName(r.size)) + "</b>　カラー <b>" + esc(colorName(r.color)) + "</b></div>" + (o && o.kind !== "new" && o.note ? "<div class='it' style='font-size:14px;color:#4b5563'>" + esc(o.note) + "</div>" : "");
 }
 function groups(){
   var G = [], M = {}; st.cur.slice().reverse().forEach(function(x){ var k = x.cargo + "|" + x.sku; if (!M[k]) { M[k] = {x:x, n:0, bad:0, unk:0, memo:""}; G.push(M[k]); } M[k].n++; if (x.bad) M[k].bad++; if (x.unk) M[k].unk++; if (x.memo) M[k].memo = x.memo; });
@@ -261,27 +254,43 @@ function flush(){
     st.out.shift(); if (!st.sess.some(function(x){ return x.id === s.id; })) st.sess.push(s); save(); net(""); draw(); if (st.out.length) flush(); else load();
   }).catch(function(e){ sending = false; if (/half|dup_rid|"bad"/.test(e)) { net("入庫が途中で止まっています。この画面のまま知らせてください"); return; } net("まだ送れていない入庫が " + st.out.length + "回分あります。電波が戻ると送ります"); if (view === "done") draw(); });
 }
+var lt = 0;
 function load(){
   return post({a:"plan"}).then(function(r){
     if (!r.ok) throw new Error(r.error); st.plan = r.plan; st.tells = r.tells || [];
     st.sess = r.sess.filter(function(s){ return !st.out.some(function(o){ return o.id === s.id; }); }); save(); if (!st.out.length) net(""); if ($("ov").hidden) draw();
-  }).catch(function(e){ if (/bad_token/.test(e)) { net("合言葉がまだ入っていません。最初の1回は、もらったリンクから開いてください"); return; } if (!st.plan) { net("予定を読み込めません。もう一度試しています"); setTimeout(load, 2000); } });
+  }).catch(function(e){ if (/bad_token/.test(e)) { net("合言葉がまだ入っていません。最初の1回は、もらったリンクから開いてください"); return; } if (!st.plan) net("予定を読み込めません。もう一度試しています"); clearTimeout(lt); lt = setTimeout(load, st.plan ? 5000 : 2000); });
 }
 setInterval(function(){ if (st.out.length || st.tell.length) flush(); }, 10000);
 window.addEventListener("online", flush);
+window.addEventListener("hashchange", function(){ if (takeKey()) { save(); net(""); load(); flush(); } });
 document.addEventListener("visibilitychange", function(){ if (!document.hidden && !st.out.length && view !== "scan") load(); });
 
 // ── カメラ・音 ──
-function onRead(c){ var t = Date.now(), gone = miss && t - miss >= GONE_MS; miss = 0; if (t < cool) return; if (c === lastCode && !gone) return; lastCode = c; cool = t + WAIT; read(c); }
+function onRead(c){ var t = Date.now(), gone = miss && t - miss >= GONE_MS; miss = 0; if (t < cool) return; if (c === lastCode && !gone) return; lastCode = c; read(c); }
 function camOn(){
   if (running) return; if (typeof Html5Qrcode === "undefined") { $("camp").textContent = "カメラの部品を読み込めません。「読めない時」から番号を入れられます"; return; }
   var F = Html5QrcodeSupportedFormats; running = true; $("camp").hidden = false;
   scanner = new Html5Qrcode("reader", {formatsToSupport:[F.QR_CODE, F.CODE_39, F.CODE_128, F.CODE_93, F.ITF, F.CODABAR, F.EAN_13, F.EAN_8], verbose:false});
-  scanner.start({facingMode:"environment"}, {fps:12}, function(t){ onRead(String(t).trim()); }, function(){ if (!miss) miss = Date.now(); })
+  scanner.start({facingMode:"environment"}, {fps:12, qrbox:function(w, h){ var s = Math.floor(Math.min(w, h) * .85); return {width:s, height:Math.floor(s * .5)}; }}, function(t){ onRead(String(t).trim()); }, function(){ if (!miss) miss = Date.now(); })
     .then(function(){ $("camp").hidden = true; if (view !== "scan") camOff(); }).catch(function(){ running = false; $("camp").textContent = "カメラを開けません。カメラの許可を確かめてください。「読めない時」から番号を入れられます"; });
 }
-function camOff(){ if (scanner && running) { try { var s = scanner; s.stop().then(function(){ s.clear(); }).catch(function(){}); } catch(e){} } running = false; scanner = null; lastCode = ""; }
+function camOff(){ if (scanner && running) { try { var s = scanner; s.stop().then(function(){ s.clear(); }).catch(function(){}); } catch(e){} } running = false; paused = false; scanner = null; lastCode = ""; }
 document.addEventListener("pointerdown", function(){ if (actx) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} });
+// 画面全体の色を出し、その間はカメラを止める
+var ft = 0, paused = false;
+function flash(k, t1, t2, t3, ms){
+  var f = $("flash"), b = $("fbar").firstChild, q = f.children; ms = ms || WAIT;
+  q[0].textContent = t1; q[0].style.fontSize = t1.length > 6 ? "42px" : ""; q[1].innerHTML = t2; q[2].textContent = t3 || ""; f.className = "on " + k;
+  b.style.transition = "none"; b.style.width = "100%"; setTimeout(function(){ b.style.transition = "width " + ms + "ms linear"; b.style.width = "0%"; }, 20);
+  cool = Date.now() + ms;
+  try { if (scanner && running && !paused) { scanner.pause(true); paused = true; } } catch(e){}
+  clearTimeout(ft); ft = setTimeout(function(){ f.className = ""; try { if (scanner && paused) scanner.resume(); } catch(e){} paused = false; miss = 0; }, ms);
+}
+function flashX(x, over, qty, n){
+  var q = KIND[kind(x)];
+  flash(q.k, q.t, "<b>" + esc(x.oya) + "</b><br>" + esc(sizeName(x.size)) + "　" + esc(colorName(x.color)), over ? "予定" + qty + "枚 → " + n + "枚目。2回読んでいませんか？" : "", over ? WAIT_NG : WAIT);
+}
 function beep(k){
   try { if (actx) { if (actx.state === "suspended") actx.resume(); var o = actx.createOscillator(), g = actx.createGain(), n = k === "g" ? .1 : .35, t = actx.currentTime; o.connect(g); g.connect(actx.destination); o.frequency.value = {g:1180, y:660, r:320}[k]; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.25, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + n); o.start(); o.stop(t + n + .01); } } catch(e){}
   try { navigator.vibrate && navigator.vibrate(k === "g" ? 30 : [80, 60, 80]); } catch(e){}
