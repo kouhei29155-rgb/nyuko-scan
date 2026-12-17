@@ -83,8 +83,13 @@ var st = {token:"", cur:[], out:[], plan:null, sess:[], tell:[], tells:[], pic:[
 var scanner = null, running = false, actx = null, lastCode = "", cool = 0, miss = 0, sending = false, asking = false;
 
 try { var old = JSON.parse(localStorage.getItem(LS) || "null"); if (old) for (var k in st) if (k in old) st[k] = old[k]; } catch(e){}
-function takeKey(){ var h = /[#&]k=([^&]+)/.exec(location.hash); if (!h) return false; st.token = decodeURIComponent(h[1]); history.replaceState(null, "", location.pathname); return true; }
-takeKey();
+// 合言葉はURLの # の後ろに残しておく。ホーム画面に追加したアイコンは、ブラウザと別の保存場所で開くため、URLからもう一度受け取る（# の後ろはサーバーに送られない）
+function takeKey(){ var h = /[#&]k=([^&\s]+)/.exec(location.hash); if (!h) return false; st.token = decodeURIComponent(h[1]); noKey = false; return true; }
+function keepKey(){ if (st.token && !/[#&]k=/.test(location.hash)) history.replaceState(null, "", location.pathname + "#k=" + encodeURIComponent(st.token)); }
+var noKey = false;
+if (!takeKey()) keepKey();
+function keyHtml(){ return "<div class='pd'><h2>最初の1回だけの準備</h2><p style='font-size:17px;line-height:1.7'>Google Chatでもらったリンクを長押しして「コピー」し、下の枠に貼り付けてください。</p><label for='key' style='font-weight:700'>もらったリンク</label><input id='key' autocomplete='off' autocapitalize='off' spellcheck='false'><button data-a='key'>これで始める</button><p id='ke' style='color:#b91c1c;font-weight:700' hidden></p></div>"; }
+function putKey(){ var v = $("key").value.trim(), h = /[#&]k=([^&\s]+)/.exec(v), k = h ? decodeURIComponent(h[1]) : v; if (!/^[A-Za-z0-9_-]{8,64}$/.test(k)) { $("ke").textContent = "リンクが違うようです。もう一度、全部コピーして貼ってください"; $("ke").hidden = false; return; } st.token = k; noKey = false; history.replaceState(null, "", location.pathname + "#k=" + encodeURIComponent(k)); save(); net(""); draw(); load(); flush(); }
 function save(){ try { localStorage.setItem(LS, JSON.stringify(st)); } catch(e){ net("このスマホに控えを残せません。読み終えたらすぐ「入庫する」を押してください"); } }
 function net(t){ $("net").textContent = t || ""; $("net").hidden = !t; }
 var newId = function(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
@@ -235,12 +240,16 @@ function confHtml(){
     (X ? "<div class='box' style='background:#fee2e2'><b>予定に無い物　" + X + "枚</b><br>まだ入庫しません。調べるので、別に置いて、指示を待ってください</div>" : "") +
     "<button data-a='send'" + (L.length || X ? "" : " disabled") + ">入庫する</button><button class='w' data-v='list'>戻って直す</button></div>";
 }
+// 1枚でも読んだ便＝届いた便。まだ1枚も読んでいない便は「これから届く便」として分け、残りの枚数に数えない
+function came(c){ return rows(function(r){ return r.cargo === c; }).some(function(r){ return got(r) > 0; }); }
 function restHtml(){
-  var L = rows(function(r){ return got(r) < r.qty; }), C = L.map(function(r){ return r.cargo; }).filter(function(c, i, a){ return a.indexOf(c) === i; });
-  return "<div class='pd'><h2>まだ読んでいない物</h2><button class='w' data-v='start' style='margin:0'>戻る</button>" + (L.length ? "" : "<p>ありません。</p>") + C.map(function(c){ var R = L.filter(function(r){ return r.cargo === c; }), n = R.reduce(function(a, r){ return a + r.qty - got(r); }, 0);
-    return "<h3>" + esc(c) + "　" + n + "枚</h3>" + R.map(function(r){ return "<div class='li'><div><b>" + esc(r.oya) + "</b><br>" + esc(sizeName(r.size)) + "　" + esc(colorName(r.color)) + (r.code ? "" : "<em>バーコードの番号がありません。「読めない時」から選びます</em>") + "</div><span>" + (r.qty - got(r)) + "枚</span></div>"; }).join(""); }).join("") + "</div>";
+  var L = rows(function(r){ return got(r) < r.qty; }), C = L.map(function(r){ return r.cargo; }).filter(function(c, i, a){ return a.indexOf(c) === i; }), A = C.filter(came), B = C.filter(function(c){ return !came(c); });
+  var one = function(c){ var R = L.filter(function(r){ return r.cargo === c; }), n = R.reduce(function(a, r){ return a + r.qty - got(r); }, 0);
+    return "<h3>" + esc(c) + "　" + n + "枚</h3>" + R.map(function(r){ return "<div class='li'><div><b>" + esc(r.oya) + "</b><br>" + esc(sizeName(r.size)) + "　" + esc(colorName(r.color)) + (r.code ? "" : "<em>バーコードの番号がありません。「読めない時」から選びます</em>") + "</div><span>" + (r.qty - got(r)) + "枚</span></div>"; }).join(""); };
+  return "<div class='pd'><h2>まだ読んでいない物</h2><button class='w' data-v='start' style='margin:0'>戻る</button>" + (A.length ? "<p>届いているのにここに出ている物は、まだ読めていません。もう一度読んでください。届いていなければ、そのままで大丈夫です。</p>" + A.map(one).join("") : "<p>届いた便は、全部読み終わっています。</p>") +
+    (B.length ? "<h2 style='margin-top:34px'>これから届く便</h2><p>まだ読まなくて大丈夫です。</p>" + B.map(one).join("") : "") + "</div>";
 }
-function restN(){ return rows(function(){ return true; }).reduce(function(a, r){ return a + Math.max(0, r.qty - got(r)); }, 0); }
+function restN(){ return rows(function(r){ return came(r.cargo); }).reduce(function(a, r){ return a + Math.max(0, r.qty - got(r)); }, 0); }
 function draw(){
   var scan = view === "scan", m = $("main");
   $("cnt").textContent = st.cur.length ? "いま " + st.cur.length + "枚" : ""; $("cam").hidden = !scan; $("ft").hidden = !scan; $("test").hidden = !TEST;
@@ -250,6 +259,7 @@ function draw(){
   else if (view === "conf") m.innerHTML = confHtml();
   else if (view === "rest") m.innerHTML = restHtml();
   else if (view === "done") m.innerHTML = "<div class='big " + (st.out.length ? "y" : "g") + "' style='padding:34px 12px'><div class='k' style='font-size:42px'>" + (st.out.length ? "送信を待っています" : "入庫しました") + "</div><div class='s'>" + (lastSent ? lastSent.n + "枚　" + lastSent.at.slice(5, 16).replace("T", " ").replace("-", "/") : "") + "</div></div><div class='pd'>" + (st.out.length ? "<p>電波が戻ると、自動で送ります。このまま次を読んで大丈夫です。</p>" : "") + "<button data-a='go'>続けて入庫する</button><button class='w' data-v='rest'>まだ読んでいない物を見る（" + restN() + "枚）</button>" + badHtml() + "<p>残りは、あとでも別の日でも、同じように読めば入庫できます。</p>" + tellHtml() + "</div>";
+  else if (noKey) m.innerHTML = keyHtml();
   else m.innerHTML = "<div class='pd' style='text-align:center'><button class='xl' data-a='go'" + (st.plan ? "" : " disabled") + ">" + (st.cur.length ? "続きから読む" : "入庫開始") + "</button><p style='margin-top:30px;font-size:17px;line-height:1.7'>" + (st.cur.length ? "まだ入庫していない物が " + st.cur.length + "枚あります。" : "届いた商品のバーコードを、1枚ずつ読んでいきます。<br>箱を選んだり、数を合わせたりしなくて大丈夫です。") + "</p>" + (st.plan ? "<button class='w' data-v='rest'>まだ読んでいない物を見る（" + restN() + "枚）</button>" + badHtml() + tellHtml() + "<p style='font-size:13px;color:#4b5563'>予定 " + esc(st.plan.at) + " 時点</p>" : "<p>予定を読み込んでいます</p>") + "</div>";
   if (!scan) m.scrollTop = 0;
 }
@@ -257,7 +267,7 @@ $("main").addEventListener("click", function(e){
   var t = e.target.closest("button"); if (!t) return; var d = t.dataset;
   if (d.d) { var a = d.d.split("|"); return removeOne(a[0], a[1]); }
   if (d.m) { var b = d.m.split("|"); return memo(b[0], b[1]); }
-  if (d.a === "go") { st.on = true; now = null; go("scan"); } else if (d.a === "send") send(); else if (d.a === "tell") { tell(now && now.x); save(); draw(); flush(); } else if (d.a === "pick") pickList(); else if (d.v) go(d.v);
+  if (d.a === "key") putKey(); else if (d.a === "go") { st.on = true; now = null; go("scan"); } else if (d.a === "send") send(); else if (d.a === "tell") { tell(now && now.x); save(); draw(); flush(); } else if (d.a === "pick") pickList(); else if (d.v) go(d.v);
 });
 $("bUndo").onclick = undo; $("bBad").onclick = bad; $("bList").onclick = function(){ go("list"); };
 function go(v){ view = v; draw(); if (v === "scan") camOn(); else camOff(); }
@@ -300,7 +310,7 @@ function load(){
   return post({a:"plan"}).then(function(r){
     if (!r.ok) throw new Error(r.error); st.plan = r.plan; st.tells = r.tells || []; st.bads = r.bads || [];
     st.sess = r.sess.filter(function(s){ return !st.out.some(function(o){ return o.id === s.id; }); }); save(); if (!st.out.length && !st.pic.length) net(""); if ($("ov").hidden) draw();
-  }).catch(function(e){ if (/bad_token/.test(e)) { net("合言葉がまだ入っていません。最初の1回は、もらったリンクから開いてください"); return; } if (!st.plan) net("予定を読み込めません。もう一度試しています"); clearTimeout(lt); lt = setTimeout(load, st.plan ? 5000 : 2000); });
+  }).catch(function(e){ if (/bad_token/.test(e)) { noKey = true; net(""); if (view !== "scan" && $("ov").hidden) { view = "start"; draw(); } return; } if (!st.plan) net("予定を読み込めません。もう一度試しています"); clearTimeout(lt); lt = setTimeout(load, st.plan ? 5000 : 2000); });
 }
 setInterval(function(){ if (st.out.length || st.tell.length || st.pic.length) flush(); }, 10000);
 window.addEventListener("online", flush);
