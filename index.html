@@ -33,7 +33,7 @@ button.xl{padding:44px 6px;font-size:34px;margin-top:40px}
 .big{text-align:center;color:#fff;padding:14px 12px}
 .big .k{font-size:50px;font-weight:800;line-height:1.1;letter-spacing:-.01em}
 .big .s{font-size:17px;font-weight:700;margin-top:8px}
-.o{background:#15803d}.pk{background:#7e22ce}.tl{background:#facc15;color:#111}.b{background:#1d4ed8}.r{background:#c81e1e}.g{background:#15803d}.n{background:#e5e7eb;color:#374151}.y{background:#facc15;color:#111}.q{background:#111827}
+.o{background:#15803d}.pk{background:#7e22ce}.tl{background:#facc15;color:#111}.b{background:#1d4ed8}.kp{background:#1f2937}.r{background:#c81e1e}.g{background:#15803d}.n{background:#e5e7eb;color:#374151}.y{background:#facc15;color:#111}.q{background:#111827}
 .warn{background:#fef3c7;color:#92400e;font-weight:700;font-size:16px;padding:9px 16px;text-align:center}
 .it{padding:10px 16px 2px;font-size:17px;line-height:1.5}.it b{font-size:18px}
 footer{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:8px;padding:8px 12px;background:#f3f4f6;flex:none}
@@ -105,8 +105,8 @@ function rowOf(x){ return rows(function(r){ return same(x, r); })[0]; }
 var last = function(){ return st.cur[st.cur.length - 1]; };
 function colorName(c){ var m = /[(（]([^)）]+)[)）]\s*$/.exec(c); return m ? m[1] : c; }
 // 仕分けの名前。画面のことばと色はここだけで決める（ns＝計測は要らず撮影だけの物）
-var KIND = {a:{t:"撮影＆計測", k:"o", s:"撮影と計測の山へ"}, p:{t:"撮影のみ", k:"pk", s:"撮影だけの山へ"}, s:{t:"計測のみ", k:"tl", s:"計測だけの山へ"}, b:{t:"RSL箱へ", k:"b", s:"撮影も計測もしない"}};
-function kind(x){ return x.dest !== "m" ? "b" : x.photo ? (x.ns ? "p" : "a") : "s"; }
+var KIND = {a:{t:"撮影＆計測", k:"o", s:"撮影と計測の山へ"}, p:{t:"撮影のみ", k:"pk", s:"撮影だけの山へ"}, s:{t:"計測のみ", k:"tl", s:"計測だけの山へ"}, k:{t:"取り置き", k:"kp", s:"箱に入れず、取り置きの棚へ"}, b:{t:"RSL箱へ", k:"b", s:"撮影も計測もしない"}};
+function kind(x){ return x.dest === "k" ? "k" : x.dest !== "m" ? "b" : x.photo ? (x.ns ? "p" : "a") : "s"; }
 function sizeName(s){ return s.replace(/[(（]頭囲.*/, ""); }
 
 // ── 1枚読んだ ──
@@ -126,7 +126,7 @@ function addSku(sku, code){
   take(L[0] || R.sort(function(a, b){ return a.ship < b.ship ? 1 : -1; })[0], code, false);
 }
 function take(r, code, unk){
-  var over = got(r) >= r.qty, d = mgot(r) < r.m || (over && r.m >= r.qty) ? "m" : "b";   // 全部を計測に回す商品は、読み直しても同じ行き先を出す
+  var over = got(r) >= r.qty, d = mgot(r) < r.m || (over && r.m >= r.qty) ? "m" : r.hold ? "k" : "b";   // 全部を計測に回す商品は、読み直しても同じ行き先を出す
   put({sku:r.sku, code:code, cargo:r.cargo, oya:r.oya, size:r.size, color:r.color, dest:d, photo:d === "m" ? r.photo : "", ns:d === "m" && r.ns ? 1 : undefined, unk:unk || undefined});
   beep(over ? "y" : "g"); flashX(last(), over, r.qty, got(r));
 }
@@ -217,10 +217,10 @@ function result(){
   var x = now.x, r = rowOf(x), o = r && st.plan.oya[r.cargo + "|" + r.oya], head;
   if (x.dest === "x") return "<div class='big r'><div class='k' style='font-size:38px'>予定に無い商品</div><div class='s'>調べるので、指示を待ってください。<br>箱に入れず、別に置いておきます</div></div><div class='it'><b>" + esc(x.sku) + "</b></div><div class='pd' style='padding-top:0'>" + (x.told ? "<div class='box' style='background:#dcfce7;font-weight:700'>知らせました。次の商品を読んで大丈夫です</div>" : "<button data-a='tell' style='background:#b91c1c;font-size:22px'>調べてもらう</button>") + "</div>";
   if (x.bad) head = "<div class='big r'><div class='k'>不良</div><div class='s'>" + (x.nom ? "別にしておく。計測できる代わりがありません" : x.dest === "m" ? "別にしておく。同じ物をもう1枚読むと「" + KIND[kind(x)].t + "」が出ます" : "別にしておく") + "</div></div>";
-  else { var q = KIND[kind(x)], p = x.photo; head = "<div class='big " + q.k + "'><div class='k'>" + q.t + "</div><div class='s'>" + (p === "全部" ? "メインの色。寄りや裏地も撮る" : p === "平置きだけ" ? "撮影は、平置きの表と裏だけ" : q.s) + "</div></div>"; }
+  else { var q = KIND[kind(x)], p = x.photo; head = "<div class='big " + q.k + "'><div class='k'>" + q.t + "</div><div class='s'>" + (p === "全部" ? "メインの色。寄りや裏地も撮る" : p === "平置きだけ" ? "撮影は、平置きの表と裏だけ" : x.dest === "k" ? esc(r.hold) : q.s) + "</div></div>" + (x.dest === "m" && r.hold ? "<div class='warn'>終わっても箱に入れず、取り置きへ（" + esc(r.hold) + "）</div>" : ""); }
   var g = got(r);
   return head + (g > r.qty ? "<div class='warn'>予定" + r.qty + "枚 → これで" + g + "枚。2回読んでいませんか？</div>" : "") +
-    "<div class='it'><b>" + esc(r.oya) + "</b><br>サイズ <b>" + esc(sizeName(r.size)) + "</b>　カラー <b>" + esc(colorName(r.color)) + "</b></div>" + (o && o.kind !== "new" && o.note ? "<div class='it' style='font-size:14px;color:#4b5563'>" + esc(o.note) + "</div>" : "");
+    "<div class='it'><b>" + esc(r.oya) + "</b><br>サイズ <b>" + esc(sizeName(r.size)) + "</b>　カラー <b>" + esc(colorName(r.color)) + "</b></div>" + (o && o.kind !== "new" && o.note ? "<div class='it' style='font-size:14px;color:#4b5563'>" + esc(o.note) + "</div>" : "") + (o && o.tell || []).map(function(t){ return "<div class='it' style='font-size:17px;font-weight:700;padding-top:0'>" + esc(t) + "</div>"; }).join("");
 }
 function groups(){
   var G = [], M = {}; st.cur.slice().reverse().forEach(function(x){ var k = x.cargo + "|" + x.sku; if (!M[k]) { M[k] = {x:x, n:0, bad:0, unk:0, memo:""}; G.push(M[k]); } M[k].n++; if (x.bad) M[k].bad++; if (x.unk) M[k].unk++; if (x.memo) M[k].memo = x.memo; });
@@ -235,7 +235,7 @@ function listHtml(){
 }
 function confHtml(){
   var L = st.cur.filter(function(x){ return x.dest !== "x"; }), n = function(f){ return L.filter(f).length; }, G = groups().filter(function(g){ return g.over; }), X = st.cur.length - L.length;
-  return "<div class='pd'><h2 style='text-align:center;font-size:30px;margin:10px 0 18px'>" + L.length + "枚を入庫します</h2><table class='cf'>" + ["a", "p", "s", "b"].map(function(q){ var c = n(function(x){ return kind(x) === q && !x.bad; }); return c || q === "b" ? "<tr><th>" + KIND[q].t + "</th><td>" + c + "枚</td></tr>" : ""; }).join("") + (n(function(x){ return x.bad; }) ? "<tr><th>不良（別にしておく）</th><td>" + n(function(x){ return x.bad; }) + "枚</td></tr>" : "") + "</table>" +
+  return "<div class='pd'><h2 style='text-align:center;font-size:30px;margin:10px 0 18px'>" + L.length + "枚を入庫します</h2><table class='cf'>" + ["a", "p", "s", "k", "b"].map(function(q){ var c = n(function(x){ return kind(x) === q && !x.bad; }); return c || q === "b" ? "<tr><th>" + KIND[q].t + "</th><td>" + c + "枚</td></tr>" : ""; }).join("") + (n(function(x){ return x.bad; }) ? "<tr><th>不良（別にしておく）</th><td>" + n(function(x){ return x.bad; }) + "枚</td></tr>" : "") + "</table>" +
     (G.length ? "<div class='box y' style='background:#fef3c7'><b>予定より多い物　" + G.length + "種類</b>" + G.map(function(g){ return "<br>" + esc(g.x.oya) + "　" + esc(sizeName(g.x.size)) + "　" + esc(colorName(g.x.color)) + "：予定" + g.over + "枚 → " + g.all + "枚"; }).join("") + "</div>" : "") +
     (X ? "<div class='box' style='background:#fee2e2'><b>予定に無い物　" + X + "枚</b><br>まだ入庫しません。調べるので、別に置いて、指示を待ってください</div>" : "") +
     "<button data-a='send'" + (L.length || X ? "" : " disabled") + ">入庫する</button><button class='w' data-v='list'>戻って直す</button></div>";
