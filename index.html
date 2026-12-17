@@ -118,7 +118,7 @@ function addSku(sku, code){
   take(L[0] || R.sort(function(a, b){ return a.ship < b.ship ? 1 : -1; })[0], code, false);
 }
 function take(r, code, unk){
-  var d = mgot(r) < r.m ? "m" : "b", over = got(r) >= r.qty;
+  var over = got(r) >= r.qty, d = mgot(r) < r.m || (over && r.m >= r.qty) ? "m" : "b";   // 全部を計測に回す商品は、読み直しても同じ行き先を出す
   put({sku:r.sku, code:code, cargo:r.cargo, oya:r.oya, size:r.size, color:r.color, dest:d, photo:d === "m" ? r.photo : "", ns:d === "m" && r.ns ? 1 : undefined, unk:unk || undefined});
   beep(over ? "y" : "g"); flashX(last(), over, r.qty, got(r));
 }
