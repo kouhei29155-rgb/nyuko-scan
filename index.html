@@ -72,7 +72,7 @@ input,textarea{width:100%;font-size:18px;font-family:inherit;padding:12px;border
 (function(){
 "use strict";
 var LOCAL = location.hostname === "127.0.0.1", EXEC = "https://script.google.com/macros/s/AKfycbyZcYo2u4iX7mLj4CNvFmBMTvCXQEk6ZpoXCe9RzuqUXGG9t4CW0q-lIy9ICMwLDSOo/exec";   // 受け取り用のGAS。合言葉・シートのIDはこのファイルに書かない
-var ENDPOINT = LOCAL ? "/" : EXEC, TEST = true;   // TEST：「テスト用です」の帯を出す
+var ENDPOINT = LOCAL ? "/" : EXEC, TEST = false;   // TEST：「テスト用です」の帯を出す
 var LS = "nyuko_v1", GONE_MS = 600, WAIT = 1500, WAIT_NG = 2500;   // RSL用アプリと同じ間隔
 var $ = function(i){ return document.getElementById(i); };
 var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
