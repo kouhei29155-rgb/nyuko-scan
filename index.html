@@ -48,6 +48,9 @@ h2{font-size:22px;margin:0 0 10px}h3{font-size:16px;margin:18px 0 4px;color:#374
 .li.yy{background:#fef3c7}.li em{font-style:normal;color:#92400e;font-weight:700;font-size:14px;display:block}
 .cf{width:100%;font-size:20px;border-collapse:collapse}.cf th{text-align:left;font-weight:700;padding:9px 0;border-bottom:1px solid #d1d5db}.cf td{text-align:right;font-weight:800;font-size:23px;border-bottom:1px solid #d1d5db;white-space:nowrap}
 .box{border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.6;margin:16px 0}
+.ph{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.ph img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid #9ca3af}
+label.cam{display:block;text-align:center;font-weight:700;font-size:21px;padding:18px 8px;border-radius:14px;background:#111827;color:#fff;margin-top:12px;cursor:pointer}
+.li label.cam{font-size:15px;padding:10px 12px;margin:0;white-space:nowrap}label.cam input{position:absolute;width:1px;height:1px;opacity:0;padding:0;border:0}
 input,textarea{width:100%;font-size:18px;font-family:inherit;padding:12px;border:2px solid #6b7280;border-radius:10px;background:#fff;color:#111827}
 #ov{position:fixed;inset:0;background:#fffdf7;z-index:5;overflow-y:auto;padding-top:env(safe-area-inset-top)}
 #ov>div{max-width:520px;margin:0 auto}
@@ -76,7 +79,7 @@ var ENDPOINT = LOCAL ? "/" : EXEC, TEST = false;   // TEST：「テスト用で�
 var LS = "nyuko_v1", GONE_MS = 600, WAIT = 1500, WAIT_NG = 2500;   // RSL用アプリと同じ間隔
 var $ = function(i){ return document.getElementById(i); };
 var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
-var st = {token:"", cur:[], out:[], plan:null, sess:[], tell:[], tells:[], on:false}, view = "start", now = null, lastSent = null;
+var st = {token:"", cur:[], out:[], plan:null, sess:[], tell:[], tells:[], pic:[], pn:{}, bads:[], on:false}, view = "start", now = null, lastSent = null;
 var scanner = null, running = false, actx = null, lastCode = "", cool = 0, miss = 0, sending = false, asking = false;
 
 try { var old = JSON.parse(localStorage.getItem(LS) || "null"); if (old) for (var k in st) if (k in old) st[k] = old[k]; } catch(e){}
@@ -131,19 +134,51 @@ function ask(L, code){
 }
 
 // ── 消す・不良・メモ ──
-function undo(){ if (!st.cur.length) return; var x = st.cur.pop(); lastCode = ""; now = {info:"消しました", sub:(x.oya || x.sku) + "　" + x.size + "　" + colorName(x.color)}; save(); draw(); }
+function undo(){ if (!st.cur.length) return; var x = st.cur.pop(); st.pic.filter(function(p){ return p.rid === x.rid; }).forEach(dropPic); lastCode = ""; now = {info:"消しました", sub:(x.oya || x.sku) + "　" + x.size + "　" + colorName(x.color)}; save(); draw(); }
 function removeOne(c, s){
   var I = []; st.cur.forEach(function(x, i){ if (x.cargo === c && x.sku === s) I.push(i); });
   var b = I.filter(function(i){ return st.cur[i].dest !== "m" && !st.cur[i].bad; }), i = (b.length ? b : I).pop();
   if (i === undefined) return; st.cur.splice(i, 1); lastCode = ""; now = null; save(); draw();
 }
+// 不良：どこが悪いかを書いて、写真を撮る。写真は小さくして、撮ったらすぐ別に送る
+var CAMIN = "<input type='file' accept='image/*' capture='environment'>";
 function bad(){
-  var x = last(); if (!x || !now || now.x !== x || x.dest === "x") return;
-  sheet("<div class='big r'><div class='k' style='font-size:38px'>不良にしますか？</div><div class='s'>" + esc(x.oya) + "　" + esc(x.size) + "　" + esc(colorName(x.color)) + "</div></div><div class='pd'><label for='memo'>どこが悪いか（書かなくてもよい）</label><textarea id='memo' rows='2'></textarea><button data-a='ok' style='background:#b91c1c'>不良にする</button><button class='w' data-a='no'>やめる</button></div>",
+  var x = last(), P = []; if (!x || !now || now.x !== x || x.dest === "x") return;
+  camOff();                                        // 写真のカメラと取り合いにならないよう、読み取りを止める
+  sheet("<div class='big r'><div class='k' style='font-size:38px'>不良</div><div class='s'>" + esc(x.oya) + "　" + esc(sizeName(x.size)) + "　" + esc(colorName(x.color)) + "</div></div><div class='pd'><label for='memo'>どこが悪いか</label><textarea id='memo' rows='2'></textarea><label class='cam'>📷 写真を撮る" + CAMIN + "</label><div class='ph' id='ph'></div><p id='pe' style='color:#b91c1c;font-weight:700' hidden></p><button data-a='ok' id='bok' class='w'>写真なしで不良にする</button><button class='sub' data-a='no' style='margin-top:14px'>やめる（不良にしない）</button></div>",
     function(t){ var a = t.dataset.a; if (!a) return;
-      if (a === "ok") { x.bad = 1; x.memo = $("memo").value.trim(); var r = rowOf(x); if (x.dest === "m" && got(r) >= r.qty) x.nom = 1; save(); beep("y"); }
-      close(); draw(); });
+      if (a === "ok") { x.bad = 1; x.memo = $("memo").value.trim(); var r = rowOf(x); if (x.dest === "m" && got(r) >= r.qty) x.nom = 1; P.forEach(function(d){ addPic(x, d); }); save(); beep("y"); }
+      close(); draw(); if (view === "scan") camOn(); flush(); });
+  $("ovb").querySelector(".cam input").onchange = function(){ var i = this; shrink(i.files[0], function(d){ P.push(d); $("ph").innerHTML += "<img alt='撮った写真' src='data:image/jpeg;base64," + d + "'>"; $("pe").hidden = true; $("bok").className = ""; $("bok").style.background = "#b91c1c"; $("bok").textContent = "不良にする（写真" + P.length + "枚）"; }, function(){ $("pe").textContent = "写真を読み込めませんでした。もう一度撮ってください"; $("pe").hidden = false; }); i.value = ""; };
 }
+// 長い辺を1600にして、300KBくらいまで下げる
+function shrink(f, ok, ng){
+  if (!f) return; var u = URL.createObjectURL(f), m = new Image();
+  m.onerror = function(){ URL.revokeObjectURL(u); ng(); };
+  m.onload = function(){ try {
+    var k = Math.min(1, 1600 / Math.max(m.naturalWidth, m.naturalHeight)), c = document.createElement("canvas"), d, q = .82; c.width = Math.round(m.naturalWidth * k); c.height = Math.round(m.naturalHeight * k);
+    c.getContext("2d").drawImage(m, 0, 0, c.width, c.height);
+    do { d = c.toDataURL("image/jpeg", q).split(",")[1]; q -= .12; } while (d.length > 400000 && q > .2);
+    if (d.length > 440000) throw 0; URL.revokeObjectURL(u); ok(d); } catch(e){ ng(); } };
+  m.src = u;
+}
+var picMem = {};
+function addPic(x, d){
+  var p = {id:newId(), rid:x.rid, cargo:x.cargo, sku:x.sku, oya:x.oya, at:stamp()}; picMem[p.id] = d;
+  try { localStorage.setItem(LS + "_p_" + p.id, d); } catch(e){ net("写真を送り終えるまで、この画面を閉じないでください"); }
+  st.pic.push(p); st.pn[x.rid] = (st.pn[x.rid] || 0) + 1;
+}
+function picData(p){ try { return picMem[p.id] || localStorage.getItem(LS + "_p_" + p.id); } catch(e){ return picMem[p.id]; } }
+function dropPic(p){ delete picMem[p.id]; try { localStorage.removeItem(LS + "_p_" + p.id); } catch(e){} st.pic = st.pic.filter(function(q){ return q.id !== p.id; }); }
+function badList(){ var S = {}, L = allLines().filter(function(x){ return x.bad; }).concat(st.bads); return L.filter(function(x){ if (S[x.rid]) return false; return S[x.rid] = 1; }); }
+function badHtml(){
+  var L = badList(); if (!L.length) return "";
+  return "<h3 style='text-align:left'>不良　" + L.length + "件</h3>" + L.map(function(x){ var n = Math.max(x.pn || 0, st.pn[x.rid] || 0); return "<div class='li" + (n ? "" : " yy") + "' style='text-align:left'><div><b>" + esc(x.oya) + "</b><br>" + esc(sizeName(x.size)) + "　" + esc(colorName(x.color)) + (x.memo ? "<br><span style='font-size:14px;font-weight:400;white-space:normal'>" + esc(x.memo) + "</span>" : "") + "<em>" + (n ? "写真 " + n + "枚" : "写真がまだありません") + "</em></div><label class='cam'>📷 写真" + CAMIN.replace("<input", "<input data-p='" + esc(x.rid) + "'") + "</label></div>"; }).join("");
+}
+$("main").addEventListener("change", function(e){
+  var r = e.target.dataset.p, x = r && badList().filter(function(b){ return b.rid === r; })[0]; if (!x) return;
+  shrink(e.target.files[0], function(d){ addPic(x, d); save(); draw(); flush(); }, function(){ net("写真を読み込めませんでした。もう一度撮ってください"); }); e.target.value = "";
+});
 function memo(c, s){
   var x = st.cur.filter(function(x){ return x.cargo === c && x.sku === s; }).pop(); if (!x) return;
   sheet("<div class='pd'><h2>気づいたこと</h2><p>" + esc(x.oya || x.sku) + "　" + esc(x.size) + "　" + esc(colorName(x.color)) + "</p><textarea id='memo' rows='3'></textarea><button data-a='ok'>残す</button><button class='w' data-a='no'>やめる</button></div>",
@@ -214,8 +249,8 @@ function draw(){
   else if (view === "list") m.innerHTML = listHtml();
   else if (view === "conf") m.innerHTML = confHtml();
   else if (view === "rest") m.innerHTML = restHtml();
-  else if (view === "done") m.innerHTML = "<div class='big " + (st.out.length ? "y" : "g") + "' style='padding:34px 12px'><div class='k' style='font-size:42px'>" + (st.out.length ? "送信を待っています" : "入庫しました") + "</div><div class='s'>" + (lastSent ? lastSent.n + "枚　" + lastSent.at.slice(5, 16).replace("T", " ").replace("-", "/") : "") + "</div></div><div class='pd'>" + (st.out.length ? "<p>電波が戻ると、自動で送ります。このまま次を読んで大丈夫です。</p>" : "") + "<button data-a='go'>続けて入庫する</button><button class='w' data-v='rest'>まだ読んでいない物を見る（" + restN() + "枚）</button><p>残りは、あとでも別の日でも、同じように読めば入庫できます。</p>" + tellHtml() + "</div>";
-  else m.innerHTML = "<div class='pd' style='text-align:center'><button class='xl' data-a='go'" + (st.plan ? "" : " disabled") + ">" + (st.cur.length ? "続きから読む" : "入庫開始") + "</button><p style='margin-top:30px;font-size:17px;line-height:1.7'>" + (st.cur.length ? "まだ入庫していない物が " + st.cur.length + "枚あります。" : "届いた商品のバーコードを、1枚ずつ読んでいきます。<br>箱を選んだり、数を合わせたりしなくて大丈夫です。") + "</p>" + (st.plan ? "<button class='w' data-v='rest'>まだ読んでいない物を見る（" + restN() + "枚）</button>" + tellHtml() + "<p style='font-size:13px;color:#4b5563'>予定 " + esc(st.plan.at) + " 時点</p>" : "<p>予定を読み込んでいます</p>") + "</div>";
+  else if (view === "done") m.innerHTML = "<div class='big " + (st.out.length ? "y" : "g") + "' style='padding:34px 12px'><div class='k' style='font-size:42px'>" + (st.out.length ? "送信を待っています" : "入庫しました") + "</div><div class='s'>" + (lastSent ? lastSent.n + "枚　" + lastSent.at.slice(5, 16).replace("T", " ").replace("-", "/") : "") + "</div></div><div class='pd'>" + (st.out.length ? "<p>電波が戻ると、自動で送ります。このまま次を読んで大丈夫です。</p>" : "") + "<button data-a='go'>続けて入庫する</button><button class='w' data-v='rest'>まだ読んでいない物を見る（" + restN() + "枚）</button>" + badHtml() + "<p>残りは、あとでも別の日でも、同じように読めば入庫できます。</p>" + tellHtml() + "</div>";
+  else m.innerHTML = "<div class='pd' style='text-align:center'><button class='xl' data-a='go'" + (st.plan ? "" : " disabled") + ">" + (st.cur.length ? "続きから読む" : "入庫開始") + "</button><p style='margin-top:30px;font-size:17px;line-height:1.7'>" + (st.cur.length ? "まだ入庫していない物が " + st.cur.length + "枚あります。" : "届いた商品のバーコードを、1枚ずつ読んでいきます。<br>箱を選んだり、数を合わせたりしなくて大丈夫です。") + "</p>" + (st.plan ? "<button class='w' data-v='rest'>まだ読んでいない物を見る（" + restN() + "枚）</button>" + badHtml() + tellHtml() + "<p style='font-size:13px;color:#4b5563'>予定 " + esc(st.plan.at) + " 時点</p>" : "<p>予定を読み込んでいます</p>") + "</div>";
   if (!scan) m.scrollTop = 0;
 }
 $("main").addEventListener("click", function(e){
@@ -248,20 +283,26 @@ function send(){
 function flush(){
   if (sending) return;
   if (st.tell.length) { sending = true; var t = st.tell[0]; post({a:"tell", s:t}).then(function(r){ sending = false; if (!r.ok) throw new Error(r.error); st.tell.shift(); st.tells.push(t); save(); net(""); if (st.tell.length || st.out.length) flush(); }).catch(function(){ sending = false; net("まだ知らせていない物があります。電波が戻ると送ります"); }); return; }
-  if (!st.out.length) return; sending = true; var s = st.out[0];
+  if (!st.out.length) {
+    if (!st.pic.length) return; var p = st.pic[0], d = picData(p); if (!d) { dropPic(p); save(); return flush(); }
+    sending = true; var ob = {data:d}; for (var k in p) ob[k] = p[k];
+    post({a:"pic", s:ob}).then(function(r){ sending = false; if (!r.ok) throw new Error(r.error); dropPic(p); save(); net(""); if (st.pic.length || st.out.length || st.tell.length) flush(); })
+      .catch(function(){ sending = false; net("まだ送れていない写真が " + st.pic.length + "枚あります。電波が戻ると送ります"); }); return;
+  }
+  sending = true; var s = st.out[0];
   post({a:"nyuko", s:s}).then(function(r){
     sending = false; if (!r.ok) throw new Error(r.error);
-    st.out.shift(); if (!st.sess.some(function(x){ return x.id === s.id; })) st.sess.push(s); save(); net(""); draw(); if (st.out.length) flush(); else load();
+    st.out.shift(); if (!st.sess.some(function(x){ return x.id === s.id; })) st.sess.push(s); save(); net(""); draw(); if (st.out.length || st.pic.length) flush(); if (!st.out.length) load();
   }).catch(function(e){ sending = false; if (/half|dup_rid|"bad"/.test(e)) { net("入庫が途中で止まっています。この画面のまま知らせてください"); return; } net("まだ送れていない入庫が " + st.out.length + "回分あります。電波が戻ると送ります"); if (view === "done") draw(); });
 }
 var lt = 0;
 function load(){
   return post({a:"plan"}).then(function(r){
-    if (!r.ok) throw new Error(r.error); st.plan = r.plan; st.tells = r.tells || [];
-    st.sess = r.sess.filter(function(s){ return !st.out.some(function(o){ return o.id === s.id; }); }); save(); if (!st.out.length) net(""); if ($("ov").hidden) draw();
+    if (!r.ok) throw new Error(r.error); st.plan = r.plan; st.tells = r.tells || []; st.bads = r.bads || [];
+    st.sess = r.sess.filter(function(s){ return !st.out.some(function(o){ return o.id === s.id; }); }); save(); if (!st.out.length && !st.pic.length) net(""); if ($("ov").hidden) draw();
   }).catch(function(e){ if (/bad_token/.test(e)) { net("合言葉がまだ入っていません。最初の1回は、もらったリンクから開いてください"); return; } if (!st.plan) net("予定を読み込めません。もう一度試しています"); clearTimeout(lt); lt = setTimeout(load, st.plan ? 5000 : 2000); });
 }
-setInterval(function(){ if (st.out.length || st.tell.length) flush(); }, 10000);
+setInterval(function(){ if (st.out.length || st.tell.length || st.pic.length) flush(); }, 10000);
 window.addEventListener("online", flush);
 window.addEventListener("hashchange", function(){ if (takeKey()) { save(); net(""); load(); flush(); } });
 document.addEventListener("visibilitychange", function(){ if (!document.hidden && !st.out.length && view !== "scan") load(); });
