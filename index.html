@@ -97,7 +97,7 @@ function rowOf(x){ return rows(function(r){ return same(x, r); })[0]; }
 var last = function(){ return st.cur[st.cur.length - 1]; };
 function colorName(c){ var m = /[(（]([^)）]+)[)）]\s*$/.exec(c); return m ? m[1] : c; }
 // 仕分けの名前。画面のことばと色はここだけで決める（ns＝計測は要らず撮影だけの物）
-var KIND = {a:{t:"撮影＆計測", k:"o", s:"撮影と計測の山へ"}, p:{t:"撮影のみ", k:"pk", s:"撮影だけの山へ"}, s:{t:"計測のみ", k:"tl", s:"計測だけの山へ"}, b:{t:"箱へ", k:"b", s:"撮影も計測もしない"}};
+var KIND = {a:{t:"撮影＆計測", k:"o", s:"撮影と計測の山へ"}, p:{t:"撮影のみ", k:"pk", s:"撮影だけの山へ"}, s:{t:"計測のみ", k:"tl", s:"計測だけの山へ"}, b:{t:"RSL箱へ", k:"b", s:"撮影も計測もしない"}};
 function kind(x){ return x.dest !== "m" ? "b" : x.photo ? (x.ns ? "p" : "a") : "s"; }
 function sizeName(s){ return s.replace(/[(（]頭囲.*/, ""); }
 
