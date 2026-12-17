@@ -18,7 +18,7 @@ header{background:#6d28d9;color:#fff;padding:calc(10px + env(safe-area-inset-top
 #flash{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;font-weight:800;pointer-events:none}
 #flash.on{display:flex}
 #flash .f1{font-size:58px;line-height:1.15}#flash .f2{font-size:22px;margin-top:14px;line-height:1.5;overflow-wrap:anywhere}#flash .f3{font-size:20px;margin-top:16px;background:#fef3c7;color:#92400e;border-radius:12px;padding:8px 14px}
-#flash .f3:empty{display:none}
+#flash .f3{border:3px solid #92400e}#flash .f3:empty{display:none}#flash.tl{color:#111}
 #fbar{position:absolute;left:0;right:0;bottom:0;height:14px}#fbar i{display:block;height:100%;width:100%;background:rgba(0,0,0,.4)}
 main{flex:1;overflow-y:auto;min-height:0}
 .pd{padding:18px 16px}
@@ -33,7 +33,7 @@ button.xl{padding:44px 6px;font-size:34px;margin-top:40px}
 .big{text-align:center;color:#fff;padding:14px 12px}
 .big .k{font-size:50px;font-weight:800;line-height:1.1;letter-spacing:-.01em}
 .big .s{font-size:17px;font-weight:700;margin-top:8px}
-.o{background:#c2410c}.pk{background:#be185d}.tl{background:#0f766e}.b{background:#1d4ed8}.r{background:#b91c1c}.g{background:#15803d}.n{background:#e5e7eb;color:#374151}.y{background:#facc15;color:#111}
+.o{background:#15803d}.pk{background:#7e22ce}.tl{background:#facc15;color:#111}.b{background:#1d4ed8}.r{background:#c81e1e}.g{background:#15803d}.n{background:#e5e7eb;color:#374151}.y{background:#facc15;color:#111}.q{background:#111827}
 .warn{background:#fef3c7;color:#92400e;font-weight:700;font-size:16px;padding:9px 16px;text-align:center}
 .it{padding:10px 16px 2px;font-size:17px;line-height:1.5}.it b{font-size:18px}
 footer{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:8px;padding:8px 12px;background:#f3f4f6;flex:none}
@@ -125,7 +125,7 @@ function take(r, code, unk){
 function put(x){ x.rid = newId(); x.at = stamp(); st.cur.push(x); now = {x:x}; save(); draw(); }
 function ask(L, code){
   asking = true; beep("y");
-  sheet("<div class='big y'><div class='k' style='font-size:42px'>どっちの箱？</div><div class='s'>" + L.length + "つの便で届く予定の商品です</div></div><div class='pd'><b>" + esc(L[0].oya) + "</b><br>" + esc(L[0].size) + "　" + esc(colorName(L[0].color)) + "<p>いま開けている箱を選んでください</p>" +
+  sheet("<div class='big q'><div class='k' style='font-size:42px'>どっちの箱？</div><div class='s'>" + L.length + "つの便で届く予定の商品です</div></div><div class='pd'><b>" + esc(L[0].oya) + "</b><br>" + esc(L[0].size) + "　" + esc(colorName(L[0].color)) + "<p>いま開けている箱を選んでください</p>" +
     L.map(function(r, i){ return "<button data-i='" + i + "' style='font-size:25px;padding:22px'>" + esc(r.cargo) + "</button>"; }).join("") + "<button class='w' data-i='u' style='margin-top:26px'>分からない</button><button class='sub' data-i='c'>読むのをやめる</button></div>",
     function(t){ var i = t.dataset.i; if (i === undefined) return; asking = false; close(); if (i === "u") take(L[0], code, true); else if (i !== "c") take(L[+i], code, false); });
 }
