@@ -682,10 +682,37 @@ function sum() {
   return o + '<button class="big y" data-ok="1" ' + (ng ? 'disabled' : '') + '>確定する</button>';
 }
 var app = document.getElementById('app');
+
+var scanner = null;
+function hasCodes() { return Object.keys(P).some(function (k) { return (P[k].codes || []).length; }); }
+function scanStop() { var s = scanner; scanner = null; if (s) { try { s.stop().then(function () { s.clear(); }).catch(function () { }); } catch (e) { } } }
+function scanMsg(t) { var m = document.getElementById('scanmsg'); if (m) m.textContent = t; }
+function scanRead(code) {
+  code = String(code).trim();
+  var k = Object.keys(P).filter(function (x) { return (P[x].codes || []).indexOf(code) >= 0; })[0];
+  if (!k) { scanMsg('この荷物の測る商品ではありません（番号 ' + code + '）'); return; }
+  scanStop(); S.cur = k; st().f = {}; st().open = 0; save(); render(); scrollTo(0, 0);
+}
+function camStart() {
+  if (!document.getElementById('reader') || scanner) return;
+  var F = Html5QrcodeSupportedFormats;
+  var me = scanner = new Html5Qrcode('reader', { formatsToSupport: [F.QR_CODE, F.CODE_39, F.CODE_128, F.CODE_93, F.ITF, F.CODABAR, F.EAN_13, F.EAN_8], verbose: false });
+  me.start({ facingMode: 'environment' }, { fps: 12, qrbox: function (w, h) { var z = Math.floor(Math.min(w, h) * .85); return { width: z, height: Math.floor(z * .5) }; } }, scanRead, function () { })
+    .then(function () { if (scanner !== me) { me.stop().then(function () { me.clear(); }).catch(function () { }); return; } scanMsg('バーコードを枠に入れてください'); })   
+    .catch(function () { if (scanner !== me) return; scanner = null; scanMsg('カメラを開けません。カメラの許可を確かめるか、下に番号を入れてください'); });
+}
+function scanOpen() {
+  app.innerHTML = '<div class="wrap"><h1>バーコードを読む</h1><p id="scanmsg">カメラを開いています…</p><div id="reader"></div><p class="sub">読めない時は、番号を入れてください。</p><input id="scanno" inputmode="numeric" autocomplete="off" style="width:100%;font-size:22px;padding:12px"><button class="big" data-scango="1">この番号で開く</button><button class="out" data-scanx="1">一覧に戻る</button></div>';
+  scrollTo(0, 0);
+  if (window.Html5Qrcode) return camStart();
+  var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js';
+  sc.onload = camStart; sc.onerror = function () { sc.remove(); scanMsg('カメラの部品を読み込めません。下に番号を入れてください'); };
+  document.body.appendChild(sc);
+}
 function render(to) {
   var y = scrollY, o;
   if (!S.cur) {
-    app.innerHTML = '<div class="wrap"><h1>袋のバーコードを読む</h1><p>入庫アプリで「計測へ」になった商品が、ここで開きます。</p><p class="sub">' + DATA.cargo + ' で測る商品です。' + (LIVE ? '押して開きます。' : 'テスト版では、押して開きます。') + '</p>' + Object.keys(P).map(function (k) { var p = P[k], s = S[k]; return '<button class="pick" data-open="' + k + '">' + pic(p.img) + '<span><b>' + p.name + '</b><br><span class="' + (p.hold ? 'tagr' : p.nth > 1 || (p.miss || []).length ? 'tagw' : 'tagn') + '">' + came(p) + '</span><span class="td">' + todo(p).slice(0, 2).map(function (x) { return '<b>' + x[0] + '</b>　' + h(x[1]); }).join('<br>') + '<br><b>LP</b>　' + p.lp[0] + '</span>' + (s && s.ok ? '<span class="tagn">確定ずみ</span>' : lastsh(s) && !lastsh(s).b ? '<span class="tagw">撮影中</span>' : s && s.a.clans === 'ready' ? '<span class="tagw">色の画像が届いた</span>' : tmtag(s && s.a))+'<span></span></button>'; }).join('') + (LIVE ? '' : '<button class="out" data-clear="1">テストを最初からやり直す</button>') + '</div>';
+    app.innerHTML = '<div class="wrap"><h1>袋のバーコードを読む</h1><p>入庫アプリで「計測へ」になった商品が、ここで開きます。</p>' + (hasCodes() ? '<button class="big y" data-scan="1">バーコードを読む</button><p class="sub">下の一覧から押しても開けます。</p>' : '') + '<p class="sub">' + DATA.cargo + ' で測る商品です。' + (LIVE ? '押して開きます。' : 'テスト版では、押して開きます。') + '</p>' + Object.keys(P).map(function (k) { var p = P[k], s = S[k]; return '<button class="pick" data-open="' + k + '">' + pic(p.img) + '<span><b>' + p.name + '</b><br><span class="' + (p.hold ? 'tagr' : p.nth > 1 || (p.miss || []).length ? 'tagw' : 'tagn') + '">' + came(p) + '</span><span class="td">' + todo(p).slice(0, 2).map(function (x) { return '<b>' + x[0] + '</b>　' + h(x[1]); }).join('<br>') + '<br><b>LP</b>　' + p.lp[0] + '</span>' + (s && s.ok ? '<span class="tagn">確定ずみ</span>' : lastsh(s) && !lastsh(s).b ? '<span class="tagw">撮影中</span>' : s && s.a.clans === 'ready' ? '<span class="tagw">色の画像が届いた</span>' : tmtag(s && s.a))+'<span></span></button>'; }).join('') + (LIVE ? '' : '<button class="out" data-clear="1">テストを最初からやり直す</button>') + '</div>';
     return;
   }
   var s = st(); o = head() + '<div class="wrap">' + arrive();
@@ -780,6 +807,9 @@ app.addEventListener('change', function (e) {
 app.addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   var d = b.dataset, s = S.cur && st(), to = false, inSum = !!b.closest('.sumin');
+  if (d.scan) { scanOpen(); return; }
+  if (d.scanx) { scanStop(); render(); scrollTo(0, 0); return; }
+  if (d.scango) { var no = document.getElementById('scanno').value; if (no.trim()) scanRead(no); return; }
   if (d.sum) { if (lock(+d.sum)) return; keep(); if (s.sumo === +d.sum) s.sumo = 0; else { sumopen(+d.sum); s.f = { 9: true }; s.open = 9; } }
   else if (d.open) { S.cur = d.open; st().f = {}; s = null; st().open = 0; to = true; }
   else if (d.home) { keep(); S.cur = null; save(); render(); scrollTo(0, 0); return; }
