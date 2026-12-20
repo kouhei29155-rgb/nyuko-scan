@@ -685,23 +685,46 @@ var app = document.getElementById('app');
 
 var scanner = null;
 function hasCodes() { return Object.keys(P).some(function (k) { return (P[k].codes || []).length; }); }
-function scanStop() { var s = scanner; scanner = null; if (s) { try { s.stop().then(function () { s.clear(); }).catch(function () { }); } catch (e) { } } }
+
+var GONE_MS = 600, WAIT = 1500, WAIT_NG = 2500, actx = null, cool = 0, lastCode = '', miss = 0, ft = 0;
+function sound() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (actx && actx.state === 'suspended') actx.resume(); }
+function beep(k) {
+  try { if (actx) { sound(); var o = actx.createOscillator(), g = actx.createGain(), n = k === 'g' ? .1 : .35, u = actx.currentTime; o.connect(g); g.connect(actx.destination); o.frequency.value = k === 'g' ? 1180 : 320; g.gain.setValueAtTime(.001, u); g.gain.exponentialRampToValueAtTime(.25, u + .01); g.gain.exponentialRampToValueAtTime(.001, u + n); o.start(); o.stop(u + n + .01); } } catch (e) { }
+  try { navigator.vibrate && navigator.vibrate(k === 'g' ? 30 : [80, 60, 80]); } catch (e) { }
+}
+function flashOff() { clearTimeout(ft); var f = document.getElementById('flash'); if (f) f.remove(); }
+function flash(k, big, small, ms, then) {
+  flashOff(); var f = document.createElement('div'); f.id = 'flash';
+  f.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;font-weight:800;background:' + (k === 'g' ? '#0c7a4d' : '#b3261e');
+  f.innerHTML = '<div style="font-size:' + (big.length > 6 ? 36 : 58) + 'px;line-height:1.2">' + h(big) + '</div><div style="font-size:22px;margin-top:14px;line-height:1.5;overflow-wrap:anywhere">' + h(small) + '</div><div style="position:absolute;left:0;right:0;bottom:0;height:14px"><i style="display:block;height:100%;width:100%;background:rgba(0,0,0,.4)"></i></div>';
+  document.body.appendChild(f); var b = f.lastChild.firstChild; setTimeout(function () { b.style.transition = 'width ' + ms + 'ms linear'; b.style.width = '0%'; }, 20);
+  cool = Date.now() + ms; var me = scanner; try { if (me) me.pause(true); } catch (e) { }
+  ft = setTimeout(function () { flashOff(); miss = 0; if (then) then(); else try { if (me && scanner === me) me.resume(); } catch (e) { } }, ms);
+}
+function scanStop() { flashOff(); var s = scanner; scanner = null; if (s) { try { s.stop().then(function () { s.clear(); }).catch(function () { }); } catch (e) { } } }
 function scanMsg(t) { var m = document.getElementById('scanmsg'); if (m) m.textContent = t; }
-function scanRead(code) {
+function scanAct(code) {
   code = String(code).trim();
   var k = Object.keys(P).filter(function (x) { return (P[x].codes || []).indexOf(code) >= 0; })[0];
-  if (!k) { scanMsg('この荷物の測る商品ではありません（番号 ' + code + '）'); return; }
-  scanStop(); S.cur = k; st().f = {}; st().open = 0; save(); render(); scrollTo(0, 0);
+  if (!k) { beep('r'); scanMsg('この荷物の測る商品ではありません（番号 ' + code + '）'); flash('r', 'この荷物にない商品', '番号 ' + code, WAIT_NG); return; }
+  beep('g'); flash('g', '読めました', k, WAIT, function () { scanStop(); S.cur = k; st().f = {}; st().open = 0; save(); render(); scrollTo(0, 0); });
+}
+
+function scanRead(code) {
+  var now = Date.now(), gone = miss && now - miss >= GONE_MS; miss = 0;
+  if (now < cool) return; code = String(code).trim(); if (code === lastCode && !gone) return;
+  lastCode = code; scanAct(code);
 }
 function camStart() {
   if (!document.getElementById('reader') || scanner) return;
   var F = Html5QrcodeSupportedFormats;
   var me = scanner = new Html5Qrcode('reader', { formatsToSupport: [F.QR_CODE, F.CODE_39, F.CODE_128, F.CODE_93, F.ITF, F.CODABAR, F.EAN_13, F.EAN_8], verbose: false });
-  me.start({ facingMode: 'environment' }, { fps: 12, qrbox: function (w, h) { var z = Math.floor(Math.min(w, h) * .85); return { width: z, height: Math.floor(z * .5) }; } }, scanRead, function () { })
+  me.start({ facingMode: 'environment' }, { fps: 12, qrbox: function (w, h) { var z = Math.floor(Math.min(w, h) * .85); return { width: z, height: Math.floor(z * .5) }; } }, scanRead, function () { if (!miss) miss = Date.now(); })
     .then(function () { if (scanner !== me) { me.stop().then(function () { me.clear(); }).catch(function () { }); return; } scanMsg('バーコードを枠に入れてください'); })   
     .catch(function () { if (scanner !== me) return; scanner = null; scanMsg('カメラを開けません。カメラの許可を確かめるか、下に番号を入れてください'); });
 }
 function scanOpen() {
+  sound(); lastCode = ''; miss = 0; cool = 0;
   app.innerHTML = '<div class="wrap"><h1>バーコードを読む</h1><p id="scanmsg">カメラを開いています…</p><div id="reader"></div><p class="sub">読めない時は、番号を入れてください。</p><input id="scanno" inputmode="numeric" autocomplete="off" style="width:100%;font-size:22px;padding:12px"><button class="big" data-scango="1">この番号で開く</button><button class="out" data-scanx="1">一覧に戻る</button></div>';
   scrollTo(0, 0);
   if (window.Html5Qrcode) return camStart();
@@ -809,7 +832,7 @@ app.addEventListener('click', function (e) {
   var d = b.dataset, s = S.cur && st(), to = false, inSum = !!b.closest('.sumin');
   if (d.scan) { scanOpen(); return; }
   if (d.scanx) { scanStop(); render(); scrollTo(0, 0); return; }
-  if (d.scango) { var no = document.getElementById('scanno').value; if (no.trim()) scanRead(no); return; }
+  if (d.scango) { var no = document.getElementById('scanno').value; if (no.trim()) scanAct(no); return; }
   if (d.sum) { if (lock(+d.sum)) return; keep(); if (s.sumo === +d.sum) s.sumo = 0; else { sumopen(+d.sum); s.f = { 9: true }; s.open = 9; } }
   else if (d.open) { S.cur = d.open; st().f = {}; s = null; st().open = 0; to = true; }
   else if (d.home) { keep(); S.cur = null; save(); render(); scrollTo(0, 0); return; }
