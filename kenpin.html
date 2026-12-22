@@ -76,6 +76,7 @@ section>button:disabled,.out:disabled{opacity:.5;cursor:default}
 .gr{width:100%;border-collapse:separate;border-spacing:3px;margin:10px 0 4px;table-layout:fixed;text-align:center;font-size:14px;line-height:1.3}.gr th{font-size:14px;font-weight:700;overflow-wrap:anywhere}.gr tr>th:first-child{width:52px}.gr td{height:46px;border-radius:8px;padding:2px}.gr small{display:block;font-size:13px}.gr b{display:block;font-size:16px}
 .gr .old{background:var(--bg);color:var(--sub)}.gr .now{background:#cfe6fb;color:#0b3f6b;font-weight:700}.gr .now.m{background:var(--tape);color:#17262e}.gr .miss,.gr .next{border:2px dashed var(--line);color:var(--sub)}
 .tagw,.tagr,.tagn{display:inline-block;font-size:14px;font-weight:700;padding:2px 8px;border-radius:8px;background:var(--wab);color:var(--wa);margin:2px 0}.tagr{background:var(--ngb);color:var(--ng)}.tagn{background:var(--bg);color:var(--sub)}.td{display:block;font-size:15px;line-height:1.5}
+.arr .keii{background:var(--wab);border-radius:10px;padding:10px 12px;margin:0 0 12px}.arr .keii .lst{color:var(--ink);font-size:16px;margin:0 0 8px}.arr .keii .lst:last-child{margin-bottom:0}
 .arr .say{font-size:19px;font-weight:700;line-height:1.6;margin:0}.arr .lst{margin:8px 0 0;padding-left:20px;color:var(--sub);font-size:15px;line-height:1.6}
 .ck{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}.ck .q{margin:0 0 6px;font-weight:700}.ck .naka{margin:0 0 4px;padding:0;background:none}.cl{display:flex;gap:10px;align-items:center}.cl img,.cl .noimg{width:96px;height:96px;border-radius:10px;object-fit:cover;flex:none}.cl small{display:block;color:var(--sub)}.sub.left{text-align:center;margin:14px 0}
 .q2{font-size:19px;font-weight:700;margin:4px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.pick{position:relative;min-height:96px;border:2px solid var(--line);background:var(--card);border-radius:14px;font-size:18px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink)}.pick small{font-size:13px;font-weight:400;color:var(--sub)}.shot2 input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
@@ -266,13 +267,31 @@ function pts() { var s = st(), p = P[S.cur]; return p.parts.concat((s.add || [])
 function bin(hs) { return hs === 'メール便3' ? 'メール便3' : 'ゆうパック'; }
 function pic(k, t) { return IMG[k] ? '<img src="' + IMG[k] + '" alt="' + (t || '') + '">' : '<span class="noimg">写真なし</span>'; }
 var BAG = [{ no: 1, name: '重さ', al: ['重量'] }, { no: 2, name: '長辺', al: ['長い方', '縦', 'たて'] }, { no: 3, name: '短辺', al: ['短い方', '横', 'よこ'] }, { no: 4, name: '高さ', al: ['厚さ', '厚み'] }];
-var T = ['', '商品情報', 'タグ・ロゴ', '検品', '商品を測る', '撮る'], BAGZ = '袋', ORD = [1, 2, 3, 6, 4, 8, 5];
+var T = ['', '商品情報', '商標確認(タグ・ロゴ)', '検品', '商品を測る', '撮る'], BAGZ = '袋', ORD = [1, 2, 3, 6, 4, 8, 5];
 T[6] = '色確認'; T[8] = '袋を測る';   
-var KEY = (LIVE ? 'kenpin-' : 'kenpin-test3-') + DATA.cargo, S = {};
+
+var KEY = LIVE ? 'kenpin-all' : 'kenpin-test3-' + DATA.cargo, S = {}, ALL = DATA.all || { c: {}, o: [], s: [] };
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } if (LIVE && S.cur) KP.draft(S.cur, S[S.cur]); }
+
+function prog(s) { return !!(s && s.a && !s.ok && (Object.keys(s.a).some(function (k) { return s.a[k]; }) || Object.keys(s.cells || {}).length || (s.sh || []).length)); }
+if (LIVE) {
+  try {
+    var oldk = Object.keys(localStorage).filter(function (k) { return /^kenpin-cargo/.test(k); }).sort().reverse();
+    oldk.forEach(function (k) { var o = JSON.parse(localStorage.getItem(k)) || {}; Object.keys(o).forEach(function (c) { if (c !== 'cur' && o[c] && !S[c]) { o[c].cg = k.slice(7); S[c] = o[c]; } }); });
+    localStorage.setItem(KEY, JSON.stringify(S)); oldk.forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) { }
+  
+  Object.keys(S).forEach(function (k) {
+    if (k === 'cur') return; var s = S[k];
+    if (!P[k]) { if (!s || s.ok) delete S[k]; return; }
+    if (s.cg !== P[k].from && !(prog(s) && Date.now() - (s.at || 0) < 3 * 864e5)) { delete S[k]; return; }
+    if (P[k].sizes.length && P[k].sizes.indexOf(s.size) < 0) s.size = P[k].sizes[0];
+  });
+  if (S.cur && !P[S.cur]) S.cur = null;
+}
+function save() { if (S.cur && S[S.cur]) S[S.cur].at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } if (LIVE && S.cur) KP.draft(S.cur, S[S.cur]); }
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
-function st() { return S[S.cur] = S[S.cur] || { a: {}, offg: (P[S.cur].goff || []).reduce(function (o, g) { o[g] = true; return o; }, {}), cells: {}, bag: {}, hist: [], open: 1, size: P[S.cur].sizes[0], text: '', btext: '', photos: {}, ver: 0 }; }
+function st() { return S[S.cur] = S[S.cur] || { cg: P[S.cur].from, a: {}, offg: (P[S.cur].goff || []).reduce(function (o, g) { o[g] = true; return o; }, {}), cells: {}, bag: {}, hist: [], open: 1, size: P[S.cur].sizes[0], text: '', btext: '', photos: {}, ver: 0 }; }
 function cp(x) { return JSON.parse(JSON.stringify(x || {})); }
 function clock() { return new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
 function memo(k, t) { return '<textarea data-m="' + k + '" aria-label="' + t + '" placeholder="' + t + '（声でも入ります）">' + h(st().a[k]) + '</textarea>'; }
@@ -490,15 +509,22 @@ function tmchat(t) {
   var p = P[S.cur], x = { ok: ['使えます', 'タグ・ロゴはそのままで、検品から進めてください。'], off: ['タグを外せば使えます', 'タグを外してから、検品に進んでください。'], ng: ['使えません', '検品・計測・撮影はしなくて大丈夫です。サンプルは廃棄してください。'] }[t];
   return '【商標の返事】' + p.name + '\n' + x[0] + '\n\n' + x[1];
 }
+
+function tmn2(l) { return 'ロゴ「' + l.map(h).join('」「') + '」'; }
+function tmhead(t) {
+  return (t.ok.length ? '<div class="box g"><b>' + tmn2(t.ok) + 'は確認済み</b><br>付いているのがこれだけなら、このまま使えます。</div><button class="big y" data-tmknown="1">これだけ付いている。検品へ</button>' : '') +
+    (t.ng.length ? '<div class="box w"><b>' + tmn2(t.ng) + 'が付いていたら</b><br>切らずに、下の「付いている」から撮ってください。</div>' : '');
+}
 function tm2() {
   var s = st(), a = s.a, n = (s.photos.tag || []).length, go = '<button class="big y" data-next="3">検品へ</button>';
   if (a.notag) return '<div class="box g"><b>ブランド名・ロゴは無い</b></div>' + go + '<button class="out" data-tm="re">やり直す</button>';
   
-  if (!a.hastag && !n) return '<p class="q2">ブランド名やロゴは付いていますか</p><p class="sub">素材・洗濯・サイズのタグは数えません。</p><div class="two"><button class="pick" data-notag="1">付いていない</button><div class="pick shot2">📷 付いている<small>押すとカメラ</small><input type="file" accept="image/*" capture="environment" data-p="tag" aria-label="ブランド名やロゴを撮る"></div></div>';
-  if (!a.tm) return '<p>ブランド名やロゴが付いている所を、<b>ぜんぶ</b>撮ります。</p>' + photo('tag', 'タグ・ロゴ') + (n ? '<h3>外せそうですか</h3>' + seg('rm', [['y', '跡なく外せる'], ['m', '跡が残る', 'n'], ['x', '外せない', 'n']]) + '<p class="sub">まだ切らないでください。</p><button class="big y" data-tm="wait" ' + (a.rm ? '' : 'disabled') + '>AIに確かめてもらう</button>' : '') + '<button class="out" data-tm="re">やっぱり付いていなかった</button>';
+  var t = P[S.cur].tm || { ok: [], ng: [] };
+  if (!a.hastag && !n) return tmhead(t) + '<p class="q2">' + (t.ok.length ? 'ほかのブランド名やロゴは付いていますか' : 'ブランド名やロゴは付いていますか') + '</p><p class="sub">素材・洗濯・サイズのタグは数えません。</p><div class="two"><button class="pick" data-notag="1">' + (t.ok.length ? 'ロゴは無い' : '付いていない') + '<small>サイズ・素材・洗濯の表示だけの時も、こちら</small></button><div class="pick shot2">📷 ' + (t.ok.length ? 'ほかにある' : '付いている') + '<small>押すとカメラ</small><input type="file" accept="image/*" capture="environment" data-p="tag" aria-label="ブランド名やロゴを撮る"></div></div>';
+  if (!a.tm) return '<p>ブランド名やロゴが付いている所を、<b>ぜんぶ</b>撮ります。</p><p class="sub">サイズ・素材・洗濯の表示だけのタグは、撮らなくて大丈夫です。</p>' + photo('tag', 'タグ・ロゴ') + (n ? '<h3>外せそうですか</h3>' + seg('rm', [['y', '跡なく外せる'], ['m', '跡が残る', 'n'], ['x', '外せない', 'n']]) + '<p class="sub">まだ切らないでください。</p><button class="big y" data-tm="wait" ' + (a.rm ? '' : 'disabled') + '>AIに確かめてもらう</button>' : '') + '<button class="out" data-tm="re">やっぱり付いていなかった</button>';
   if (a.tm === 'wait') return '<div class="box w"><b>この商品は、ここで止めてください</b><br>AIが商標を確かめています（' + h(a.tmt) + 'から）。袋に戻して、分けて置いておきます。</div><p>' + (LIVE ? '担当に商品番号を伝えてください。返事はこの画面に出ます。' : '使えるかどうかは、チャットに届きます。') + '届くまで、検品・測る・撮るは開きません。</p><button class="big y" data-home="1">ほかの商品を進める</button>' + (LIVE ? '' : '<div class="demo"><p class="sub">テスト用（まだAIには届きません）。返事が来た時の見え方：</p>' + [['ok', '使える'], ['off', '外して使う'], ['ng', '使えない']].map(function (x) { return '<button class="out dash" data-tm="' + x[0] + '">「' + x[1] + '」と返ってきた</button>'; }).join('') + '</div>');
   var chat = a.tmn ? '<p class="sub">チャットに届く文</p><div class="chat">' + h(tmchat(a.tm)) + '</div>' : '';
-  if (a.tm === 'ok') return '<div class="box g"><b>このまま使えます</b><br>タグ・ロゴは、そのままで大丈夫です。</div>' + go + chat;
+  if (a.tm === 'ok') return '<div class="box g"><b>このまま使えます</b><br>タグ・ロゴは、そのままで大丈夫です。</div>' + go + chat + (a.tmk ? '<button class="out" data-tm="re">やり直す</button>' : '');
   if (a.tm === 'ng') return '<div class="box r"><b>この商品は使えません</b><br>検品・測る・撮るは、しなくて大丈夫です。サンプルは廃棄してください。</div><button class="big y" data-home="1">ほかの商品を進める</button>' + chat + (LIVE ? '' : '<button class="out dash" data-tm="re">テスト用：最初からやり直す</button>');
   return '<div class="box w"><b>外してから使います</b><br>ブランド名・ロゴの付いたタグを外してから、検品へ進んでください。</div>' + go + chat;
 }
@@ -609,9 +635,14 @@ function came(p) {
 }
 
 function warn(p) { return (p.off || []).filter(function (x) { return /ロゴ|ブランド|商標|「|色/.test(x) && !/採寸|サイズ表|重さ|配送|初回納品日|^素材/.test(x); }).slice(0, 3); }
+
+function keii(p) {
+  var z = p.keii, ul = function (L) { return '<ul class="lst">' + L.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>'; };
+  return z ? '<div class="keii"><p class="lbl">この商品だけの経緯</p>' + ul(z.k) + '<p class="lbl">今回とくにやること</p>' + ul(z.y) + '</div>' : '';
+}
 function arrive() {
   var p = P[S.cur], w = p.hold ? [] : warn(p);
-  return '<div class="arr' + (p.hold ? ' r' : '') + '"><p class="lbl">この商品の対応</p><p class="say">' + h(say(p)) + '</p>' + (w.length ? '<p class="lbl">注意点</p><ul class="lst">' + w.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  return '<div class="arr' + (p.hold ? ' r' : '') + '">' + keii(p) + '<p class="lbl">この商品の対応</p><p class="say">' + h(say(p)) + '</p>' + (w.length ? '<p class="lbl">注意点</p><ul class="lst">' + w.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
 }
 
 function shotc() { return P[S.cur].colors.filter(function (c) { return c.shot; }); }
@@ -639,7 +670,7 @@ function record() {
   if (p.naka[0].length) add('セットの中身', yn('sx'), a.msx);
   p.colors.forEach(function (c, j) { add('カラー名：' + c.name, yn('c' + j), a['mc' + j]); });
   p.info.forEach(function (x, j) { add(x[0], yn('i' + j), a['mi' + j]); });
-  add('ブランド名・ロゴ', a.notag ? '無い' : ({ ok: '使える', off: '外して使う', ng: '使えない', wait: '返事待ち' })[a.tm] || '', '');
+  add('ブランド名・ロゴ', a.notag ? '無い' : ({ ok: '使える', off: '外して使う', ng: '使えない', wait: '返事待ち' })[a.tm] || '', a.tmk ? '確認済み：' + ((P[S.cur].tm || {}).ok || []).join('、') : '');
   add('検品の注意', a.kq, a.mkq);
   CHK.forEach(function (x, j) { add(x[0], a['k' + j], a['km' + j]); });
   add('気になった点', '', a.memo);
@@ -684,7 +715,7 @@ function sum() {
 var app = document.getElementById('app');
 
 var scanner = null;
-function hasCodes() { return Object.keys(P).some(function (k) { return (P[k].codes || []).length; }); }
+function hasCodes() { return Object.keys(ALL.c).length > 0 || Object.keys(P).some(function (k) { return (P[k].codes || []).length; }); }
 
 var GONE_MS = 600, WAIT = 1500, WAIT_NG = 2500, actx = null, cool = 0, lastCode = '', miss = 0, ft = 0;
 function sound() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (actx && actx.state === 'suspended') actx.resume(); }
@@ -706,8 +737,15 @@ function scanMsg(t) { var m = document.getElementById('scanmsg'); if (m) m.textC
 function scanAct(code) {
   code = String(code).trim();
   var k = Object.keys(P).filter(function (x) { return (P[x].codes || []).indexOf(code) >= 0; })[0];
-  if (!k) { beep('r'); scanMsg('この荷物の測る商品ではありません（番号 ' + code + '）'); flash('r', 'この荷物にない商品', '番号 ' + code, WAIT_NG); return; }
-  beep('g'); flash('g', '読めました', k, WAIT, function () { scanStop(); S.cur = k; st().f = {}; st().open = 0; save(); render(); scrollTo(0, 0); });
+  if (!k) {
+    var n = ALL.c[code], oy = ALL.o[n];
+    if (n !== undefined && ALL.s[n]) { beep('g'); scanMsg(oy + ' は測らなくて大丈夫です'); flash('g', '測らなくてよい商品', oy + '：計測と撮影は済んでいます', WAIT_NG); return; }
+    beep('r'); if (LIVE) KP.fresh(code);
+    if (n !== undefined) { scanMsg(oy + ' は準備中です。別に置いて、ほかの商品を先に進めてください'); flash('r', '準備中の商品', oy + '：別に置いて、ほかの商品を先に進めてください', WAIT_NG); }
+    else { scanMsg('登録の無い番号です（番号 ' + code + '）。もう一度読んでください'); flash('r', '登録の無い番号', '番号 ' + code + '：もう一度読んでください', WAIT_NG); }
+    return;
+  }
+  beep('g'); flash('g', P[k].fin && !prog(S[k]) ? '撮影まで済んだ商品' : '読めました', k, WAIT, function () { scanStop(); S.cur = k; st().f = {}; st().open = 0; save(); render(); scrollTo(0, 0); });
 }
 
 function scanRead(code) {
@@ -732,10 +770,12 @@ function scanOpen() {
   sc.onload = camStart; sc.onerror = function () { sc.remove(); scanMsg('カメラの部品を読み込めません。下に番号を入れてください'); };
   document.body.appendChild(sc);
 }
+
+function listed() { return Object.keys(P).filter(function (k) { return prog(S[k]) || !(P[k].fin || P[k].way); }); }
 function render(to) {
   var y = scrollY, o;
   if (!S.cur) {
-    app.innerHTML = '<div class="wrap"><h1>袋のバーコードを読む</h1><p>入庫アプリで「計測へ」になった商品が、ここで開きます。</p>' + (hasCodes() ? '<button class="big y" data-scan="1">バーコードを読む</button><p class="sub">下の一覧から押しても開けます。</p>' : '') + '<p class="sub">' + DATA.cargo + ' で測る商品です。' + (LIVE ? '押して開きます。' : 'テスト版では、押して開きます。') + '</p>' + Object.keys(P).map(function (k) { var p = P[k], s = S[k]; return '<button class="pick" data-open="' + k + '">' + pic(p.img) + '<span><b>' + p.name + '</b><br><span class="' + (p.hold ? 'tagr' : p.nth > 1 || (p.miss || []).length ? 'tagw' : 'tagn') + '">' + came(p) + '</span><span class="td">' + todo(p).slice(0, 2).map(function (x) { return '<b>' + x[0] + '</b>　' + h(x[1]); }).join('<br>') + '<br><b>LP</b>　' + p.lp[0] + '</span>' + (s && s.ok ? '<span class="tagn">確定ずみ</span>' : lastsh(s) && !lastsh(s).b ? '<span class="tagw">撮影中</span>' : s && s.a.clans === 'ready' ? '<span class="tagw">色の画像が届いた</span>' : tmtag(s && s.a))+'<span></span></button>'; }).join('') + (LIVE ? '' : '<button class="out" data-clear="1">テストを最初からやり直す</button>') + '</div>';
+    app.innerHTML = '<div class="wrap"><h1>袋のバーコードを読む</h1><p>入庫アプリで「計測へ」になった商品が、ここで開きます。</p>' + (hasCodes() ? '<button class="big y" data-scan="1">バーコードを読む</button><p class="sub">下の一覧から押しても開けます。</p>' : '') + '<p class="sub">' + (listed().length ? 'まだ終わっていない商品 ' + listed().length + '件です。' + (LIVE ? '押して開きます。' : 'テスト版では、押して開きます。') : 'いま測る商品はありません。') + '</p>' + listed().map(function (k) { var p = P[k], s = S[k]; return '<button class="pick" data-open="' + k + '">' + pic(p.img) + '<span><b>' + p.name + '</b><br><span class="' + (p.hold ? 'tagr' : p.nth > 1 || (p.miss || []).length ? 'tagw' : 'tagn') + '">' + came(p) + '</span><span class="td">' + todo(p).slice(0, 2).map(function (x) { return '<b>' + x[0] + '</b>　' + h(x[1]); }).join('<br>') + '<br><b>LP</b>　' + p.lp[0] + '</span>' + (s && s.ok ? '<span class="tagn">確定ずみ</span>' : lastsh(s) && !lastsh(s).b ? '<span class="tagw">撮影中</span>' : s && s.a.clans === 'ready' ? '<span class="tagw">色の画像が届いた</span>' : tmtag(s && s.a))+'<span></span></button>'; }).join('') + (LIVE ? '' : '<button class="out" data-clear="1">テストを最初からやり直す</button>') + '</div>';
     return;
   }
   var s = st(); o = head() + '<div class="wrap">' + arrive();
@@ -850,8 +890,9 @@ app.addEventListener('click', function (e) {
   else if (d.addp) { var ad = document.getElementById('addp').value.trim(); if (!ad) return; (s.add = s.add || []).push(ad); }
   else if (d.mok) { s.a.mok = 1; keep(); go(8); to = true; }
   else if (d.notag) { s.a.notag = 1; keep(); go(3); to = true; }
+  else if (d.tmknown) { s.a.tm = 'ok'; s.a.tmk = s.a.hastag = 1; keep(); go(3); to = true; }
   else if (d.hastag) s.a.hastag = 1;
-  else if (d.tm) { if (d.tm === 're') { s.a.tmn = s.a.tm = s.a.notag = s.a.rm = s.a.hastag = null; s.photos.tag = []; s.photos.tagb = []; } else { s.a.tm = d.tm; if (d.tm === 'wait') { s.a.tmt = clock(); if (LIVE) s.a.askid = KP.ask(S.cur, '商標', '外せるか：' + ({ y: '跡なく外せる', m: '跡が残る', x: '外せない' })[s.a.rm]); } else s.a.tmn = 1; } }
+  else if (d.tm) { if (d.tm === 're') { s.a.tmk = s.a.tmn = s.a.tm = s.a.notag = s.a.rm = s.a.hastag = null; s.photos.tag = []; s.photos.tagb = []; } else { s.a.tm = d.tm; if (d.tm === 'wait') { s.a.tmt = clock(); if (LIVE) s.a.askid = KP.ask(S.cur, '商標', '外せるか：' + ({ y: '跡なく外せる', m: '跡が残る', x: '外せない' })[s.a.rm]); } else s.a.tmn = 1; } }
   else if (d.askstop) { s.a.asked = KP.ask(S.cur, '予定とちがう', result()); }
   else if (d.seen) { s.a['ok' + d.seen] = 1; s.f[d.seen] = 0; go(ORD[ORD.indexOf(+d.seen) + 1] || +d.seen + 1); to = true; }
   else if (d.mk) s.a.mk = 1;
@@ -940,9 +981,10 @@ render();
       }).then(count).then(step);
     }).catch(function () { }).then(function () { busy = false; count(); });
   }
+  function from(code) { var p = window.DATA.P[code]; return p && p.from || window.DATA.cargo; }
   
   function push(body, key) {
-    body.n = Date.now() + '-' + (++seq); body.dev = dev; body.cargo = window.DATA.cargo;
+    body.n = Date.now() + '-' + (++seq); body.dev = dev; body.cargo = from(body.oya);
     return tx('q', 'readwrite', function (s) { s.put(body, key || (body.n + '-' + body.a)); }).then(flush);
   }
 
@@ -950,7 +992,26 @@ render();
   
   function now() { Object.keys(wait).forEach(function (k) { clearTimeout(timers[k]); wait[k](); }); }
   addEventListener('pagehide', now); document.addEventListener('visibilitychange', function () { if (document.hidden) now(); });
+  
+  var asking = false, asked = 0, newer = false;
+  function idle() { return window.S && !window.S.cur && !window.scanner; }
+  function fresh(code) {
+    if (asking || (!code && Date.now() - asked < 240000)) return; asking = true; asked = Date.now();
+    tx('plan', 'readonly', function (s) { return s.get('last'); }).then(function (old) {
+      return post({ a: 'plan', have: old ? old.ver : '' }).then(function (r) {
+        if (!r.ok || r.same) return;
+        return tx('plan', 'readwrite', function (s) { s.put({ ver: r.ver, plan: r.plan }, 'last'); }).then(function () {
+          newer = true;
+          var hit = code && Object.keys(r.plan.P).some(function (k) { return (r.plan.P[k].codes || []).indexOf(code) >= 0; });
+          if (idle() || (hit && !window.S.cur)) location.reload();
+        });
+      });
+    }).catch(function () { }).then(function () { asking = false; });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && window.DATA) fresh(); });
+  setInterval(function () { if (newer && idle()) location.reload(); else if (window.DATA && !document.hidden) fresh(); }, 20000);
   window.KP = {
+    fresh: fresh,
     draft: function (code, state) {
       clearTimeout(timers[code]);
       timers[code] = setTimeout(wait[code] = function () {
@@ -971,7 +1032,7 @@ render();
     },
     ask: function (code, kind, note) { var id = code + '-' + dev + '-' + Date.now(); push({ a: 'ask', oya: code, kind: kind, note: note, id: id }); return id; },
     done: function (code, rec) {
-      var body = { a: 'done', oya: code, id: code + '-' + window.DATA.cargo + '-' + dev + '-' + rec.ver, check: rec.check, size: rec.size, shot: rec.shot, end: rec.end };
+      var body = { a: 'done', oya: code, id: code + '-' + from(code) + '-' + dev + '-' + rec.ver, check: rec.check, size: rec.size, shot: rec.shot, end: rec.end };
       push(body);
     }
   };
