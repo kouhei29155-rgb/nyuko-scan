@@ -274,7 +274,7 @@ Object.keys(P).forEach(function (k) {
 var X2 = /(胸|胴|腰|お尻|もも|すそ|裾)回り|胸囲|バスト|ウエスト|ヒップ/;
 
 function big2(q, z, c) { var n = /^\D*(\d{2,3})(?!\d|\.|cm)/.exec(z), k = n && +n[1]; return !!(c && X2.test(q.name) && k >= 60 && k <= 160 && c.lo / k >= (/ウエスト|腰|ヒップ/.test(q.name) ? .7 : .9)); }
-function pts() { var s = st(), p = P[S.cur]; return p.parts.concat((s.add || []).map(function (n, i) { return { no: p.parts.length + i + 1, name: n, al: [], g: '' }; })).filter(function (q) { return !(s.offp || {})[q.no] && P[S.cur].goff.indexOf(q.g || '-') < 0; }); }
+function pts() { var s = st(), p = P[S.cur]; var c = {}; return p.parts.concat((s.add || []).map(function (n, i) { return { no: p.parts.length + i + 1, name: n, al: [], g: p.sode ? SD.filter(function (g) { return n.indexOf(g) === 0; })[0] || SD[0] : '' }; })).map(function (q) { if (p.sode) q.vn = c[q.g] = (c[q.g] || 0) + 1; return q; }).filter(function (q) { return !(s.offp || {})[q.no] && P[S.cur].goff.indexOf(q.g || '-') < 0; }); }
 
 function bin(hs) { return hs === 'メール便3' ? 'メール便3' : 'ゆうパック'; }
 function pic(k, t) { return IMG[k] ? '<img src="' + IMG[k] + '" alt="' + (t || '') + '">' : '<span class="noimg">写真なし</span>'; }
@@ -310,9 +310,24 @@ Object.keys(P).forEach(function (k) {
   if (s) s.fp = 1;
   p.parts = f[1].map(function (n, i) { return { g: '', name: n, al: [], no: i + 1 }; });
 });
+
+var SD = ['半袖', '長袖'];
+Object.keys(P).forEach(function (k) {
+  var p = P[k], s = S[k];
+  if (p.free || !p.sizes.length || p.parts.some(function (q) { return q.g; })) return;
+  if (!p.sizes.every(function (z) { return SD.every(function (g) { return sdc(p, z, g); }); })) return;
+  if (s && !s.sd && (s.ok || (s.add || []).length)) return;
+  if (s) s.sd = 1;
+  p.sode = true; var b = p.parts;
+  p.parts = [].concat.apply([], SD.map(function (g, i) { return b.map(function (q, j) { return { g: g, name: g + 'の' + q.name, al: q.al || [], no: i * b.length + j + 1 }; }); }));
+});
+
+function sdc(p, z, g) { return p.colors.filter(function (c) { return c.name.indexOf(g) >= 0 && c.sk.some(function (x) { return x[0] === z; }); })[0]; }
+
+function nb(q) { return q.vn || q.no; }
 function save() { if (S.cur && S[S.cur]) S[S.cur].at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } if (LIVE && S.cur) KP.draft(S.cur, S[S.cur]); }
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
-function st() { return S[S.cur] = S[S.cur] || { cg: P[S.cur].from, a: {}, offg: (P[S.cur].goff || []).reduce(function (o, g) { o[g] = true; return o; }, {}), cells: {}, bag: {}, hist: [], open: 1, size: P[S.cur].sizes[0], text: '', btext: '', photos: {}, ver: 0, fp: 1 }; }
+function st() { return S[S.cur] = S[S.cur] || { cg: P[S.cur].from, a: {}, offg: (P[S.cur].goff || []).reduce(function (o, g) { o[g] = true; return o; }, {}), cells: {}, bag: {}, hist: [], open: 1, size: P[S.cur].sizes[0], text: '', btext: '', photos: {}, ver: 0, fp: 1, sd: 1 }; }
 function cp(x) { return JSON.parse(JSON.stringify(x || {})); }
 function clock() { return new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
 function memo(k, t) { return '<textarea data-m="' + k + '" aria-label="' + t + '" placeholder="' + t + '（声でも入ります）">' + h(st().a[k]) + '</textarea>'; }
@@ -377,7 +392,7 @@ function table(k, l, cells, dif, prev, head) {
     if (d && d.mark) n += '<em>' + (d.mark === 'red' ? '前のサイズより小さい。測り直すか、聞き違いを見てください' : 'ここだけ差が大きい（ほかは ' + (d.usual > 0 ? '＋' : '') + d.usual + ' くらい）') + '</em>';
     if (two && X2.test(q.name)) n += '<small>ここは1周の数字</small>';
     if (c && c.was && c.was.length) n += '<small>直す前 <s>' + h(c.was.join('→')) + '</s></small>';
-    return '<tr class="' + (d ? d.mark || '' : '') + (c ? ' in' : '') + '"><td><span class="nb">' + q.no + '</span></td><td><b>' + h(q.name) + '</b>' + (p && !zr(p) ? '<small>前のサイズ ' + Y.show(p) + (d ? '（' + pm(d) + '）' : '') + '</small>' : '') + n + '</td><td><div class="t"><input inputmode="decimal" data-c="' + k + '" data-n="' + q.no + '" aria-label="' + h(q.name) + '" value="' + (c ? c.lo : '') + '">' +
+    return '<tr class="' + (d ? d.mark || '' : '') + (c ? ' in' : '') + '"><td><span class="nb">' + nb(q) + '</span></td><td><b>' + h(q.name) + '</b>' + (p && !zr(p) ? '<small>前のサイズ ' + Y.show(p) + (d ? '（' + pm(d) + '）' : '') + '</small>' : '') + n + '</td><td><div class="t"><input inputmode="decimal" data-c="' + k + '" data-n="' + q.no + '" aria-label="' + h(q.name) + '" value="' + (c ? c.lo : '') + '">' +
       (two ? (c && c.hi !== c.lo || (st().a['k0'] || '') !== '伸びない' ? '<i>〜</i><input inputmode="decimal" data-c="' + k + '" data-n="' + q.no + '" aria-label="' + h(q.name) + ' 伸ばした時" value="' + (c && c.hi !== c.lo ? c.hi : '') + '">' : '') : '<i>' + (q.no === 1 ? 'g' : 'cm') + '</i>') + '</div></td></tr>';
   }).join('') + '</table>';
 }
@@ -398,13 +413,13 @@ function pick(top) {
   var s = st(), p = P[S.cur], gs = [], chip = function (k, v, t, on) { return '<button class="chip" data-' + k + '="' + h(v) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + h(t) + '</button>'; };
   p.parts.forEach(function (q) { if (q.g && gs.indexOf(q.g) < 0) gs.push(q.g); });
   if (top) return (gs.length > 1 ? '<p class="sub">この商品に入っている物だけ残します（押すと外れます）</p><div class="chips">' + gs.map(function (x) { return chip('og', x, x, !(s.offg || {})[x]); }).join('') + '</div>' : '');
-  return '<details' + (pts().length ? '' : ' open') + '><summary>測る所を変える</summary><div class="chips">' + p.parts.concat((s.add || []).map(function (n, i) { return { no: p.parts.length + i + 1, name: n }; })).filter(function (q) { return p.goff.indexOf(q.g || '-') < 0; }).map(function (q) { return chip('op', q.no, q.no + ' ' + q.name, !(s.offp || {})[q.no]); }).join('') + '</div><div class="addp"><input id="addp" aria-label="足す所の名前" placeholder="例：羽の幅"><button class="out" data-addp="1">足す</button></div></details>';
+  return '<details' + (pts().length ? '' : ' open') + '><summary>測る所を変える</summary><div class="chips">' + p.parts.concat((s.add || []).map(function (n, i) { return { no: p.parts.length + i + 1, name: n }; })).filter(function (q) { return p.goff.indexOf(q.g || '-') < 0; }).map(function (q) { return chip('op', q.no, (p.sode ? '' : q.no + ' ') + q.name, !(s.offp || {})[q.no]); }).join('') + '</div><div class="addp"><input id="addp" aria-label="足す所の名前" placeholder="例：羽の幅"><button class="out" data-addp="1">足す</button></div></details>';
 }
 
 function got(k, l, cells) {
   var s = st(); if (!(k === 'c' ? s.text : s.btext)) return '';
   var on = l.filter(function (q) { return cells[q.no]; }), no = l.filter(function (q) { return !cells[q.no]; });
-  return '<p class="got">' + (k === 'c' ? '' : '<b>入った数字</b>　' + (on.map(function (q) { return q.no + ' ' + h(q.name) + ' <b>' + (k === 'c' && X2.test(q.name) && !zr(cells[q.no]) ? '幅' + Y.show({ lo: cells[q.no].lo / 2, hi: cells[q.no].hi / 2 }) + '→1周' : '') + sw(cells[q.no]) + '</b>'; }).join('、') || 'まだありません') + '<br>') + (no.length ? '<span>まだ：' + no.map(function (q) { return q.no + ' ' + h(bare(q)); }).join('、') + '</span>' : '<span>全部入りました</span>') + '</p>' + (k === 'c' ? on.filter(function (q) { return big2(q, s.size, cells[q.no]); }).map(function (q) { return '<div class="box w"><b>' + h(q.name) + ' ' + Y.show(cells[q.no]) + ' は大きすぎるかもしれません</b><br>1周の数字を言っていたら、幅で言い直してください。</div>'; }).join('') : '');
+  return '<p class="got">' + (k === 'c' ? '' : '<b>入った数字</b>　' + (on.map(function (q) { return nb(q) + ' ' + h(q.name) + ' <b>' + (k === 'c' && X2.test(q.name) && !zr(cells[q.no]) ? '幅' + Y.show({ lo: cells[q.no].lo / 2, hi: cells[q.no].hi / 2 }) + '→1周' : '') + sw(cells[q.no]) + '</b>'; }).join('、') || 'まだありません') + '<br>') + (no.length ? '<span>まだ：' + no.map(function (q) { return nb(q) + ' ' + h(bare(q)); }).join('、') + '</span>' : '<span>全部入りました</span>') + '</p>' + (k === 'c' ? on.filter(function (q) { return big2(q, s.size, cells[q.no]); }).map(function (q) { return '<div class="box w"><b>' + h(q.name) + ' ' + Y.show(cells[q.no]) + ' は大きすぎるかもしれません</b><br>1周の数字を言っていたら、幅で言い直してください。</div>'; }).join('') : '');
 }
 
 var ML = ['脇の下', '反対の脇の下'], SO = ['肩の縫い目', '袖口'], KA = ['左の肩の縫い目', '右の肩の縫い目'], ER = ['後ろえりの真ん中', 'すそ'];
@@ -425,7 +440,7 @@ function dia(kind, l) {
     var m = mline(kind, q.name); if (!m || m[3] === m[1] && m[4] === m[2]) return;
     var dot = function (x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="5" fill="#c8321e" stroke="#fff" stroke-width="1.5"/>'; };
     ln += '<g><path d="M' + m[1] + ' ' + m[2] + 'L' + m[3] + ' ' + m[4] + '" stroke="#d39b00" stroke-width="4" fill="none"/>' + dot(m[1], m[2]) + dot(m[3], m[4]) + '</g>';
-    bl += '<g>' + ball(m[1] + (m[3] - m[1]) * m[5], m[2] + (m[4] - m[2]) * m[5], q.no) + '</g>';
+    bl += '<g>' + ball(m[1] + (m[3] - m[1]) * m[5], m[2] + (m[4] - m[2]) * m[5], nb(q)) + '</g>';
   });
   return '<svg viewBox="0 6 220 182" role="img" aria-label="測り方"><path d="' + sh[0] + '" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="' + sh[1] + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" opacity=".55"/>' + ln + G + bl + '</g></svg>';
 }
@@ -435,7 +450,7 @@ function howto(cells) {
   var p = P[S.cur];
   return '<ul class="how">' + gpts().map(function (q) {
     var n = bare(q), k = shapeOf(q.g, p.sheet[0] || ''), m = HOW.filter(function (x) { return x[0].test(n); })[0], t = /着丈/.test(n) && (k || p.free) ? (k === 'pants' || /^kids-bo\d/.test(p.code) ? 'ウエスト上→すそ' : '後ろえり中央→すそ') : m && (k || p.free || /頭囲/.test(n)) ? m[1] : '', c = cells[q.no], x = X2.test(q.name);
-    return '<li class="' + (c ? 'in' : '') + '"><i>' + q.no + '</i><span><b>' + h(n) + '</b>' + (c ? '<strong' + (big2(q, st().size, c) ? ' class="bg"' : '') + '>' + sw(c) + '</strong>' : '') + '<small>' + (c && x && !zr(c) ? '幅' + Y.show({ lo: c.lo / 2, hi: c.hi / 2 }) + 'の2倍' : t) + '</small></span></li>';
+    return '<li class="' + (c ? 'in' : '') + '"><i>' + nb(q) + '</i><span><b>' + h(n) + '</b>' + (c ? '<strong' + (big2(q, st().size, c) ? ' class="bg"' : '') + '>' + sw(c) + '</strong>' : '') + '<small>' + (c && x && !zr(c) ? '幅' + Y.show({ lo: c.lo / 2, hi: c.hi / 2 }) + 'の2倍' : t) + '</small></span></li>';
   }).join('') + '</ul>';
 }
 
@@ -459,17 +474,17 @@ function ecell(q, z, c) {
 
 function nowz() {
   var s = st(), p = P[S.cur], c = s.cells[s.size] || {};
-  return '<div class="nowz"><b class="z">' + (p.free ? '' : 'いま ') + h(s.size) + '</b>' + gpts().map(function (q) { return '<span class="' + (c[q.no] ? 'in' : '') + '"><i>' + q.no + '</i>' + h(bare(q)) + ' <b>' + (c[q.no] ? sw(c[q.no]) : '―') + '</b></span>'; }).join('') + '</div>';
+  return '<div class="nowz"><b class="z">' + (p.free ? '' : 'いま ') + h(s.size) + (p.sode ? '・' + h(curg()) : '') + '</b>' + gpts().map(function (q) { return '<span class="' + (c[q.no] ? 'in' : '') + '"><i>' + nb(q) + '</i>' + h(bare(q)) + ' <b>' + (c[q.no] ? sw(c[q.no]) : '―') + '</b></span>'; }).join('') + '</div>';
 }
 function allTable() {
   var s = st(), p = P[S.cur], l = pts();
   return '<div class="ck"><p class="q">この数字でよいですか（cm）</p><div class="tw"><table class="at"><tr><th></th>' + p.sizes.map(function (z) { return '<th>' + h(z) + '</th>'; }).join('') + '</tr>' + l.map(function (q) {
-    return '<tr><th>' + q.no + ' ' + h(q.name) + (X2.test(q.name) ? '<small>（1周）</small>' : '') + '</th>' + p.sizes.map(function (z) { var c = (s.cells[z] || {})[q.no]; return '<td' + (!c || big2(q, z, c) ? ' class="ookii"' : '') + '>' + ecell(q, z, c) + '</td>'; }).join('') + '</tr>';
+    return '<tr><th>' + (p.sode ? '<small>' + q.g + '</small><br>' + nb(q) + ' ' + h(bare(q)) : nb(q) + ' ' + h(q.name)) + (X2.test(q.name) ? '<small>（1周）</small>' : '') + '</th>' + p.sizes.map(function (z) { var c = (s.cells[z] || {})[q.no]; return '<td' + (!c || big2(q, z, c) ? ' class="ookii"' : '') + '>' + ecell(q, z, c) + '</td>'; }).join('') + '</tr>';
   }).join('') + '</table></div>' + (s.a.mok ? '<div class="box g">OKしました</div>' : '<button class="big y" data-mok="1">OK</button><p class="sub">ちがう数字は、その数字を押すと直せます</p>') + '</div>';
 }
 function measure(bag) {
   var s = st(), p = P[S.cur], all = p.sizes; if (all.indexOf(s.size) < 0) s.size = all[0];
-  var z = s.size, i = all.indexOf(z), u = p.use[z], b = s.bag['-'] || {}, g = function (n) { return b[n] ? b[n].lo : 0; }, hs = Y.haiso(g(2), g(3), g(4));
+  var z = s.size, i = all.indexOf(z), u = p.sode && !bag ? (function (c) { return [c.img, c.name]; })(sdc(p, z, curg())) : p.use[z], b = s.bag['-'] || {}, g = function (n) { return b[n] ? b[n].lo : 0; }, hs = Y.haiso(g(2), g(3), g(4));
   if (!bag && !pts().length) return (p.free ? fpick() : pick()) + '<div class="box w">測る所を選んでください。</div>';
   var tabs = all.map(function (q) {
     var l = pts(), c = s.cells[q] || {}, n = l.filter(function (x) { return c[x.no]; }).length;
@@ -649,7 +664,7 @@ function todo(p) {
   if (p.hold) return [['測る', 'しない'], ['撮る', 'しない'], ['届いた分', '全部しまっておく'], ['次は', (p.hold === '？' ? '売れ筋の色が分かってから' : cn(p.hold) + 'が来たら、一緒に測って撮る')]];
   var sh = p.colors.filter(function (c) { return c.shot; }).map(function (c) { return cn(c.name); }), n = 0;
   Object.keys(p.grid).forEach(function (k) { if (p.grid[k][0] === 'now') n += p.grid[k][1]; });
-  var o = [['測る', p.sizes.length === 1 && p.sizes[0].indexOf('フリー') === 0 ? '1枚だけ' : p.sizes.join('・') + (p.sizes.length > 1 ? '（1枚ずつ）' : '（1枚だけ）')], ['撮る', sh.length ? (p.kind === 'partial' ? sh.join('・') : sh.length > 1 ? '全部の色' : 'あり') : 'しない（前に撮影ずみ）']];
+  var o = [['測る', p.sizes.length === 1 && p.sizes[0].indexOf('フリー') === 0 ? '1枚だけ' : p.sizes.join('・') + (p.sode ? '（半袖と長袖を1枚ずつ）' : p.sizes.length > 1 ? '（1枚ずつ）' : '（1枚だけ）')], ['撮る', sh.length ? (p.kind === 'partial' ? sh.join('・') : sh.length > 1 ? '全部の色' : 'あり') : 'しない（前に撮影ずみ）']];
   if (p.kind === 'partial' && n > p.sizes.length) o.push(['ほかの' + (n - p.sizes.length) + '枚', '測らない・撮らない']);
   var m = p.miss || [], nx = m.filter(function (x) { return x.how === '次の便'; }), un = m.filter(function (x) { return x.how !== '次の便'; }), eta = '';
   Object.keys(p.grid).forEach(function (k) { if (p.grid[k][0] === 'next') eta = p.grid[k][1]; });
@@ -663,7 +678,7 @@ function say(p) {
   if (p.hold) return cn(p.hold) + 'がまだ届いていません。届いた分は測らず撮らず、全部しまっておいてください。' + cn(p.hold) + 'が来たら、一緒に測って撮ります。';
   var sh = p.colors.filter(function (c) { return c.shot; }).map(function (c) { return cn(c.name); }), n = 0, ms = {}, nx = '', fr = p.sizes.length === 1 && p.sizes[0].indexOf('フリー') === 0;
   Object.keys(p.grid).forEach(function (k) { var g = p.grid[k], q = k.split('|'); if (g[0] === 'now') n += g[1]; if (g[0] === 'miss' || g[0] === 'next') { (ms[q[0]] = ms[q[0]] || []).push(cn(q[1])); if (g[0] === 'next') nx = g[1]; } });
-  var mz = fr ? '1枚だけ' : p.sizes.join('・') + (p.sizes.length > 1 ? 'を1枚ずつ' : 'の1枚だけ'), o = (p.kind === 'partial' && n > p.sizes.length ? '今回届いた' + n + '枚のうち、' : '') + mz + '測ってください。';
+  var mz = fr ? '1枚だけ' : p.sizes.join('・') + (p.sode ? 'の半袖と長袖を1枚ずつ' : p.sizes.length > 1 ? 'を1枚ずつ' : 'の1枚だけ'), o = (p.kind === 'partial' && n > p.sizes.length ? '今回届いた' + n + '枚のうち、' : '') + mz + '測ってください。';
   o += sh.length ? (p.kind === 'partial' ? sh.join('・') + 'を撮ってください。' : sh.length > 1 ? '全部の色を撮ってください。' : '撮影もしてください。') : '撮影はいりません。';
   var mm = Object.keys(ms).map(function (z) { return z + (ms[z].length === p.gc.length ? '' : '（' + ms[z].join('・') + '）'); });
   if (mm.length) o += mm.join('・') + 'はまだ届いていません。';
@@ -842,16 +857,19 @@ function render(to) {
 function go(i) { var s = st(); s.open = i; s.f = {}; s.f[i] = 1; }   
 function keep() {
   var s = st(); clearTimeout(tm);
-  if (s.text && s.base) s.hist.push(s.base.z + '：' + s.text);
+  if (s.text && s.base) s.hist.push(s.base.z + (s.base.g ? '・' + s.base.g : '') + '：' + s.text);
   if (s.btext && s.bbase) s.hist.push('袋：' + s.btext);
   s.text = s.btext = ''; s.base = s.bbase = null;
 }
 function parse(k) {
   var s = st(), p = P[S.cur], r;
   if (k === 'c') {
-    if (!s.base) s.base = { c: cp(s.cells), l: s.last, z: s.size };
+    if (!s.base) s.base = { c: cp(s.cells), l: s.last, z: s.size, g: p.sode ? curg() : '' };
     var g0 = curg();     
-    r = Y.yomi(s.text, { parts: pts().map(function (q) { var o = {}; for (var k in q) o[k] = q[k]; o.x2 = X2.test(q.name); if (q.g && q.g === g0) o.al = (q.al || []).concat(bare(q)); return o; }), sizes: p.sizes, size: s.base.z, cells: cp(s.base.c), last: s.base.l });
+    var l0 = pts(), to_ = {}, bk = {}, mv = function (c, m) { var o = {}; Object.keys(c).forEach(function (z) { o[z] = {}; Object.keys(c[z]).forEach(function (n) { o[z][m[n] || n] = c[z][n]; }); }); return o; };
+    if (p.sode) { P[S.cur].parts.concat(l0).forEach(function (q) { to_[q.no] = 1000 + q.no; }); l0.forEach(function (q) { if (q.g === g0) to_[q.no] = q.vn; }); Object.keys(to_).forEach(function (n) { bk[to_[n]] = n; }); }
+    r = Y.yomi(s.text, { parts: l0.map(function (q) { var o = {}; for (var k in q) o[k] = q[k]; o.x2 = X2.test(q.name); if (q.g && q.g === g0) o.al = (q.al || []).concat(bare(q)); if (p.sode) { o.no = to_[q.no]; if (q.g !== g0) o.al = []; } return o; }), sizes: p.sizes, size: s.base.z, cells: mv(cp(s.base.c), to_), last: s.base.l && (to_[s.base.l] || s.base.l) });
+    r.cells = mv(r.cells, bk); r.last = r.last && +(bk[r.last] || r.last);
     s.a.mok = null; s.cells = r.cells; s.left = r.left; s.last = r.last; if (r.size) s.size = r.size;
   } else {
     if (!s.bbase) s.bbase = { c: cp(s.bag), l: s.blast };
@@ -933,7 +951,7 @@ app.addEventListener('click', function (e) {
   else if (d.og) { s.offg = s.offg || {}; s.offg[d.og] = !s.offg[d.og]; }
   else if (d.op) { s.offp = s.offp || {}; s.offp[d.op] = !s.offp[d.op]; }
   else if (d.fp) { keep(); var fq = fall().filter(function (q) { return q.name === d.fp; })[0]; if (fq) { s.offp = s.offp || {}; s.offp[fq.no] = !s.offp[fq.no]; } else (s.add = s.add || []).push(d.fp); }
-  else if (d.addp) { var ad = document.getElementById('addp').value.trim(); if (!ad) return; keep(); (s.add = s.add || []).push(ad); }
+  else if (d.addp) { var ad = document.getElementById('addp').value.trim(); if (!ad) return; keep(); (s.add = s.add || []).push(P[S.cur].sode ? curg() + 'の' + ad : ad); }
   else if (d.mok) { s.ed = null; s.a.mok = 1; keep(); go(5); to = true; }
   else if (d.notag) { s.a.notag = 1; keep(); go(3); to = true; }
   else if (d.tmknown) { s.a.tm = 'ok'; s.a.tmk = s.a.hastag = 1; keep(); go(3); to = true; }
