@@ -140,7 +140,7 @@ ul.k{padding-left:1.2em;margin:8px 0}
     if (szA) R.push(['size', '(?:サイズ\\s*)?(?<![A-Za-z])(?:' + szA + ')(?![A-Za-z])(?:\\s*サイズ)?']);
     if (szN) R.push(['size', '(?<![\\d.])(?:' + szN + ')\\s*サイズ|サイズ\\s*(?:' + szN + ')(?![\\d.])']);
     R.push(['nosize', '(?:[A-Za-z]{1,4}|\\d+(?:\\.\\d+)?)\\s*サイズ']);
-    R.push(['no', '\\d{1,2}\\s*番(?!大|小|長|短)目?']);
+    R.push(['no', '\\d+(?:\\.\\d+)?(?:〜\\d+(?:\\.\\d+)?)?\\s*番(?!大|小|長|短)目?']);
     R.push(['num', '(?<![\\d.〜])\\d{1,2}(?![\\d.〜])(?=[、,.:\\s]*(?:(?:' + nm + ')|\\d))']);      
     R.push(['name', nm]);
     R.push(['val', '\\d+(?:\\.\\d+)?(?:〜\\d+(?:\\.\\d+)?)?']);
@@ -172,6 +172,17 @@ ul.k{padding-left:1.2em;margin:8px 0}
       } else if (old) { c.was = old.was; c.why = old.why; }
       row[no] = c; last = no; place = null; side = null; fix = false;
     }
+    
+    function wake(t) {
+      if (!place || bad) return null;
+      var u = +t.slice(-1), a = t.split('〜'), e = a.pop(), b = e.slice(0, -1), v;
+      if (!byNo[u] || u === place) return null;
+      if (/\./.test(e)) v = b.replace(/\.$/, '');
+      else if (e.length === 2) v = b + '0';
+      else if (e.length === 3 && b[0] !== '1' && byNo[place].name !== '重さ') v = b;
+      else v = '';
+      return e.length < 2 ? null : { no: u, v: v && a.concat(v).join('〜') };
+    }
     for (var j = 0; j < tk.length; j++) {
       var x = tk[j], nx = tk[j + 1];
       if (x.k === 'num') {
@@ -181,7 +192,8 @@ ul.k{padding-left:1.2em;margin:8px 0}
       if (x.k === 'size') { pend(); cur = szs[x.t.replace(/サイズ|\s/g, '').toUpperCase()]; place = null; last = null; bad = false; }
       else if (x.k === 'nosize') { pend(); left.push({ t: x.t, why: 'この商品に無いサイズです。この後の数字は入れていません' }); cur = null; place = null; last = null; }
       else if (x.k === 'no') {
-        var n = +x.t.match(/\d+/)[0];
+        var nt = x.t.match(/[\d.〜]+/)[0], n = /^\d+$/.test(nt) ? +nt : -1, w = byNo[n] ? null : wake(nt);
+        if (w) { if (w.v) put(w.v, x.t); else { left.push({ t: byNo[place].name + ' ' + x.t, why: '数字と次の番号がつながって聞こえました。' + byNo[place].no + '番をもう一度言ってください' }); } place = null; n = w.no; }
         if (byNo[n]) { if (place !== n) pend(); place = n; from = 'no'; bad = false; } else { left.push({ t: x.t, why: 'その番号の場所はありません' }); place = null; }
       }
       else if (x.k === 'name') {
@@ -267,7 +279,7 @@ function pts() { var s = st(), p = P[S.cur]; return p.parts.concat((s.add || [])
 function bin(hs) { return hs === 'メール便3' ? 'メール便3' : 'ゆうパック'; }
 function pic(k, t) { return IMG[k] ? '<img src="' + IMG[k] + '" alt="' + (t || '') + '">' : '<span class="noimg">写真なし</span>'; }
 var BAG = [{ no: 1, name: '重さ', al: ['重量'] }, { no: 2, name: '長辺', al: ['長い方', '縦', 'たて'] }, { no: 3, name: '短辺', al: ['短い方', '横', 'よこ'] }, { no: 4, name: '高さ', al: ['厚さ', '厚み'] }];
-var T = ['', '商品情報', '商標確認(タグ・ロゴ)', '検品', '商品のサイズ', '撮る'], BAGZ = '袋', ORD = [1, 2, 3, 6, 8, 4, 5];   
+var T = ['', '商品情報', '商標確認(タグ・ロゴ)', '検品', '商品のサイズ', '撮る'], BAGZ = '袋', ORD = [1, 8, 2, 3, 6, 4, 5];   
 T[6] = '色確認'; T[8] = '配送用の袋のサイズ';   
 
 var KEY = LIVE ? 'kenpin-all' : 'kenpin-test3-' + DATA.cargo, S = {}, ALL = DATA.all || { c: {}, o: [], s: [] };
@@ -333,7 +345,7 @@ function need(i) {
 function tmok() { var a = st().a; return !!(a.notag || a.tm === 'ok' || a.tm === 'off'); }
 var FREE = !LIVE;   
 
-function lock(i) { return i > 2 && !tmok() && (!FREE || !!st().a.tm); }
+function lock(i) { return i > 2 && i !== 8 && !tmok() && (!FREE || !!st().a.tm); }
 function tmtag(a) { return !a || !a.tm ? '' : a.tm === 'wait' ? '<span class="tagw">商標の返事待ち・置いておく</span>' : a.tm === 'ng' ? '<span class="tagr">使えない</span>' : a.tmn ? '<span class="tagn">商標の返事が来た・続きへ</span>' : ''; }
 function stop() { var a = st().a; if (LIVE && a.go) return false; return !!(a.sx && a.msx) || P[S.cur].info.some(function (x, j) { return x[3] && a['i' + j]; }) || P[S.cur].colors.some(function (x, j) { return a['c' + j] && a['cw' + j] === 'x'; }); }
 
@@ -471,7 +483,7 @@ function measure(bag) {
   var full = p.sizes.every(function (q) { return pts().every(function (x) { return (s.cells[q] || {})[x.no]; }); });
   var nx = gi < gs.length - 1 ? '<button class="big y" data-grp="' + h(gs[gi + 1]) + '">次は ' + h(gs[gi + 1]) + '</button>' : i < all.length - 1 ? '<button class="big y" data-z="' + all[i + 1] + '">次は ' + all[i + 1] + (gs.length < 2 ? '' : '（' + h(gs[0]) + 'から）') + '</button>' : full && !s.a.mok ? '' : '<button class="big y" data-next="5">撮るへ</button>';
   var gtab = !bag && gs.length > 1 ? '<div class="sz gt">' + gs.map(function (g) { var n = pts().filter(function (q) { return (q.g || '-') === g; }), m = n.filter(function (q) { return (s.cells[z] || {})[q.no]; }).length; return '<button data-grp="' + h(g) + '" aria-pressed="' + (g === curg()) + '">' + h(g) + '<small>' + (m === n.length ? '済' : m + '/' + n.length) + '</small></button>'; }).join('') + '</div>' : '';
-  if (bag) return '<p><b>送る時の、袋の大きさ</b>です。商品を袋に入れて、袋の外側と重さを測ります。</p>' + aft + kb;
+  if (bag) return '<p><b>送る時の、袋の大きさ</b>です。袋を開ける前に、袋の外側と重さを測ります。</p>' + aft + kb;
   return '<p><b>商品そのものの大きさ</b>です。袋から出して測ります。</p><div class="pre">' + (p.free ? fpick() : '') + '<div class="sz">' + tabs + '</div><div class="who2">' + pic(u[0]) + '<span>この色で測る　<b>' + h(u[1]) + '</b></span></div>' + gtab + '<div class="one">' + dias() + howto(s.cells[z] || {}) + '</div></div>' +
     kb + '<div class="atw">' + (full ? allTable() : '') + '</div>' +
     '<details class="fix"' + (s.fixo ? ' open' : '') + '><summary>表で見る・手で直す（' + h(z) + '）</summary>' + aft + (p.free ? '' : pick()) + '</details>' + nx;
@@ -522,7 +534,7 @@ function mw(c) { return c.main === 2 ? 'メインの色' : 'サムネの色'; }
 function iroc() { var p = P[S.cur]; return p.iro && !st().a.redo ? [] : p.colors; }
 function lastph(k) { var l = st().photos[k] || []; return l[l.length - 1]; }
 function iro() {
-  var s = st(), a = s.a, l = iroc(), nx = '<button class="big y" data-next="8">配送用の袋のサイズへ</button>';
+  var s = st(), a = s.a, l = iroc(), nx = '<button class="big y" data-next="4">商品のサイズへ</button>';
   if (!l.length) return '<div class="box g">' + P[S.cur].iro + ' に担当が色を確認しています。そのままなら、今回はしません。</div>' + nx + '<button class="out" data-clr="redo">もう一度、色を確認する</button>';
   var keep1 = '<p class="sub"><b>箱に入れるのは、色確認が終わってから</b>です。</p>';
   if (!a.clr) return '<p><b>左の見本と同じ色の実物</b>を撮ります。色見本（カラーチェッカー）を商品の横に置いてください。</p>' + l.map(function (c, j) {
@@ -627,7 +639,7 @@ function body(i) {
     (need(3).length > (a.ok3 ? 0 : 1) ? '<p class="sub" id="mada">まだ：' + h(need(3).filter(function (x) { return x !== '検品をした'; }).join('、')) + '</p>' : '') + '<button class="big y" data-seen="3" ' + (need(3).length > (a.ok3 ? 0 : 1) ? 'disabled' : '') + '>検品おわり。色確認へ</button>';
   if (i === 6) return iro();
   if (i === 4) return measure();
-  if (i === 8) return measure(true) + '<button class="big y" data-next="4">商品のサイズへ</button>';
+  if (i === 8) return measure(true) + '<button class="big y" data-next="2">商標確認へ</button>';
   if (!shoots()) return '<div class="box g">撮影は前に済んでいます。測るだけです。</div><button class="big y" data-next="9">まとめへ</button>';
   return shoot();
 }
