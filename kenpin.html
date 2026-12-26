@@ -92,7 +92,7 @@ section>button:disabled,.out:disabled{opacity:.5;cursor:default}
 .ex{font-weight:700;font-size:18px}.got{font-size:16px;line-height:1.6}.nowz{display:none}.typing .nowz{display:flex;flex-wrap:wrap;gap:0 10px;align-items:center;font-size:15px;line-height:1.5;margin:4px 0;padding:4px 10px;border:2px solid #d39b00;border-radius:10px}.nowz .z{font-size:20px}.nowz i{font-style:normal;font-weight:800;margin-right:3px}.nowz .in b{color:#0c7a4d}.at .ec{min-width:44px;min-height:44px;padding:4px 6px;font:inherit;font-weight:700;color:inherit;background:none;border:1px dashed #9aa3af;border-radius:8px}.at .t input{width:72px;min-height:44px;font-size:18px}.got span{color:var(--sub)}.who{display:flex;gap:10px;align-items:center;line-height:1.4}.dia .who b{font-size:19px}.dia svg+.who{flex-direction:column;align-items:flex-start}
 ul.k{padding-left:1.2em;margin:8px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style><style>#net{padding:8px 16px;text-align:center;font-weight:700;font-size:14px;background:var(--wab);color:var(--wa)}#net.ng{background:var(--ngb);color:var(--ng)}</style></head><body><div id="net" hidden></div><div id="app"></div>
+</style><style>#net{position:fixed;left:0;right:0;bottom:0;z-index:20;pointer-events:none;padding:8px 16px calc(8px + env(safe-area-inset-bottom));text-align:center;font-weight:700;font-size:14px;background:var(--wab);color:var(--wa)}#net.ng{background:var(--ngb);color:var(--ng)}body{padding-bottom:calc(44px + env(safe-area-inset-bottom))}</style></head><body><div id="net" hidden></div><div id="app"></div>
 <script type="text/plain" id="code">
 (function (root) {
   var KD = { '〇': 0, '零': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
@@ -599,7 +599,7 @@ function tm2() {
   if (a.tm === 'ng') return '<div class="box r"><b>この商品は使えません</b><br>検品・測る・撮るは、しなくて大丈夫です。サンプルは廃棄してください。</div><button class="big y" data-home="1">ほかの商品を進める</button>' + chat + (LIVE ? '' : '<button class="out dash" data-tm="re">テスト用：最初からやり直す</button>');
   return '<div class="box w"><b>外してから使います</b><br>ブランド名・ロゴの付いたタグを外してから、検品へ進んでください。</div>' + go + chat;
 }
-function stopbox(t) { var a = st().a; return '<div class="box r"><b>ここで止めてください</b><br>' + (LIVE ? 'どうちがうかを書いて、下のボタンを押し、担当に商品番号を伝えてください。' : t) + '</div>' + (LIVE ? (a.asked ? '<p class="sub">担当の返事を待っています。</p>' : '<button class="big" data-askstop="1">担当に知らせる</button>') : ''); }
+function stopbox(t) { var a = st().a; if (LIVE && a.askng) return '<div class="box r"><b>この商品は止めてください</b><br>担当の返事：検品・計測・撮影はしなくて大丈夫です。</div>'; return '<div class="box r"><b>ここで止めてください</b><br>' + (LIVE ? 'どうちがうかを書いて、下のボタンを押してください。担当へ自動で届きます。' : t) + '</div>' + (LIVE ? (a.asked ? '<p class="sub">担当の返事を待っています。</p>' : '<button class="big" data-askstop="1">担当に知らせる</button>') : ''); }
 function ck1(k) {
   var a = st().a, p = P[S.cur], j = +k.slice(1);
   var yn = seg('v' + k, [['ok', '✓ 合っている'], ['ng', '✕ ちがう', 'n']]);
@@ -843,8 +843,28 @@ function scanOpen() {
 }
 
 function listed() { return Object.keys(P).filter(function (k) { return prog(S[k]) || !(P[k].fin || P[k].way); }); }
+
+var HIT = null;
+function twkey(e, n) { var c = e.closest('section'); return (S.cur || '') + '|' + (c ? c.id : '') + '|' + n + '|' + e.querySelectorAll('tr:first-child>*').length; }
+function twall(f) { var n = {}; app.querySelectorAll('.tw').forEach(function (e) { var c = e.closest('section'), i = c ? c.id : ''; n[i] = (n[i] || 0) + 1; f(e, twkey(e, n[i])); }); }
+function sel(b) { return b.tagName.toLowerCase() + Object.keys(b.dataset).map(function (k) { return '[data-' + k.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }) + '="' + CSS.escape(b.dataset[k]) + '"]'; }).join(''); }
+function held() {
+  var tw = {}, im = {}, at = [], add = function (q, e) { if (e) at.push([q, e.getBoundingClientRect().top]); };
+  twall(function (e, k) { if (e.scrollLeft) tw[k] = e.scrollLeft; });
+  app.querySelectorAll('img').forEach(function (i) { if (i.complete && i.naturalWidth) (im[i.src] = im[i.src] || []).push(i); });
+  var b = HIT && HIT.isConnected ? HIT : document.activeElement; HIT = null;
+  if (b && b !== document.body && app.contains(b)) {
+    if (Object.keys(b.dataset).length) add(sel(b), b);
+    for (var e = b.parentElement; e && e !== app; e = e.parentElement) if (e.id) add('#' + CSS.escape(e.id), e);
+  }
+  return function (stay) {
+    app.querySelectorAll('img').forEach(function (i) { var o = (im[i.src] || []).shift(); if (!o) return; o.className = i.className; o.alt = i.alt; o.style.cssText = i.style.cssText; i.replaceWith(o); });
+    twall(function (e, k) { if (tw[k]) e.scrollLeft = tw[k]; });
+    if (stay) for (var x = 0; x < at.length; x++) { var n = app.querySelector(at[x][0]); if (n) { scrollBy(0, n.getBoundingClientRect().top - at[x][1]); return; } }
+  };
+}
 function render(to) {
-  var y = scrollY, o;
+  var y = scrollY, o, back = held();
   if (!S.cur) {
     app.innerHTML = '<div class="wrap"><h1>袋のバーコードを読む</h1><p>入庫アプリで「計測へ」になった商品が、ここで開きます。</p>' + (hasCodes() ? '<button class="big y" data-scan="1">バーコードを読む</button><p class="sub">下の一覧から押しても開けます。</p>' : '') + '<p class="sub">' + (listed().length ? 'まだ終わっていない商品 ' + listed().length + '件です。' + (LIVE ? '押して開きます。' : 'テスト版では、押して開きます。') : 'いま測る商品はありません。') + '</p>' + listed().map(function (k) { var p = P[k], s = S[k]; return '<button class="pick" data-open="' + k + '">' + pic(p.img) + '<span><b>' + p.name + '</b><br><span class="' + (p.hold ? 'tagr' : p.nth > 1 || (p.miss || []).length ? 'tagw' : 'tagn') + '">' + came(p) + '</span><span class="td">' + todo(p).slice(0, 2).map(function (x) { return '<b>' + x[0] + '</b>　' + h(x[1]); }).join('<br>') + '<br><b>LP</b>　' + p.lp[0] + '</span>' + (s && s.ok ? '<span class="tagn">確定ずみ</span>' : lastsh(s) && !lastsh(s).b ? '<span class="tagw">撮影中</span>' : s && s.a.clans === 'ready' ? '<span class="tagw">色の画像が届いた</span>' : tmtag(s && s.a))+'<span></span></button>'; }).join('') + (LIVE ? '' : '<button class="out" data-clear="1">テストを最初からやり直す</button>') + '</div>';
     return;
@@ -861,10 +881,10 @@ function render(to) {
     o += '<section id="s9" class="' + (s.ok ? 'done' : '') + '"><button data-sec="9" aria-expanded="' + !!f[9] + '"><span class="no">' + (s.ok ? '✓' : ORD.length + 1) + '</span><span>まとめ</span><span class="st">' + (s.ok ? '確定ずみ' : '') + '</span></button>' + (f[9] ? '<div class="body">' + sum() + '</div>' : '') + '</section>';
     if (FREE) o += '<button class="out" data-demo="1">見本の数字を入れて見る（テスト用）</button>';
   }
-  app.innerHTML = o + '</div>';
+  app.innerHTML = o + '</div>'; back(false);
   var e = to && s.open && document.getElementById('s' + s.open);
   var hd = document.querySelector('header');
-  if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - (hd ? hd.offsetHeight : 0) - 8); else scrollTo(0, to ? 0 : y);
+  if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - (hd ? hd.offsetHeight : 0) - 8); else { scrollTo(0, to ? 0 : y); if (!to) back(true); }
 }
 
 function go(i) { var s = st(); s.open = i; s.f = {}; s.f[i] = 1; }   
@@ -894,8 +914,11 @@ function parse(k) {
 
 function soft(ta) {
   var host = ta.closest('.body'); if (!host) return;
-  var d = document.createElement('div'); d.innerHTML = body(ta.dataset.t === 'b' ? 8 : 4);
+  var d = document.createElement('div'), top = ta.getBoundingClientRect().top, tw = {}; d.innerHTML = body(ta.dataset.t === 'b' ? 8 : 4);
+  twall(function (e, k) { tw[k] = e.scrollLeft; });
   ['.pre', '.nowz', '.aft', '.aft2', '.atw'].forEach(function (q) { var a = host.querySelector(q), b = d.querySelector(q); if (a && b) a.replaceWith(b); });
+  twall(function (e, k) { if (tw[k]) e.scrollLeft = tw[k]; });
+  scrollBy(0, ta.getBoundingClientRect().top - top);
 }
 var tm;
 app.addEventListener('focusin', function (e) {
@@ -952,6 +975,7 @@ app.addEventListener('change', function (e) {
 });
 app.addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
+  HIT = b;
   if (numin(document.activeElement)) document.activeElement.blur();   
   late = 0; E0 = null;
   var d = b.dataset, s = S.cur && st(), to = false, inSum = !!b.closest('.sumin');
@@ -1126,7 +1150,7 @@ render();
 
   
   function replies() {
-    var S = window.S, waiting = S && Object.keys(S).some(function (k) { var a = S[k] && S[k].a; return a && (a.tm === 'wait' || (a.asked && !a.go)); });
+    var S = window.S, waiting = S && Object.keys(S).some(function (k) { var a = S[k] && S[k].a; return a && (a.tm === 'wait' || (a.asked && !a.go && !a.askng)); });
     if (!waiting) return;
     post({ a: 'replies' }).then(function (r) {
       var hit = false;
@@ -1135,6 +1159,7 @@ render();
         var tm = { '使える': 'ok', '外して使う': 'off', '使えない': 'ng' }[String(x.reply).trim()];
         if (a.tm === 'wait' && a.askid === x.id && tm) { a.tm = tm; a.tmn = 1; hit = true; }
         if (a.asked === x.id && !a.go && (tm === 'ok' || tm === 'off')) { a.go = 1; hit = true; }
+        if (a.asked === x.id && !a.askng && tm === 'ng') { a.askng = 1; hit = true; }
       });
       if (hit) { window.save(); window.render(); }
     }).catch(function () { });
